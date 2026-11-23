@@ -154,6 +154,12 @@
             font-weight: 700;
         }
 
+        #facultySelectDropdown:focus {
+            border-color: #0f766e;
+            box-shadow: 0 0 0 3px rgba(15, 118, 110, 0.15);
+            outline: none;
+        }
+
         /* Modern Table */
         .modern-table {
             border-collapse: separate;
@@ -237,20 +243,25 @@
                     <button type="button" class="close" data-dismiss="modal" aria-label="Tutup"><span aria-hidden="true">&times;</span></button>
                 </div>
                 <div class="modal-body">
-                    <form action="{{ route('kemahasiswaan.academic-years.store') }}" method="POST" class="p-3 mb-3 rounded border" style="background:#f8fafc;">
-                        @csrf
-                        <label class="font-weight-bold small mb-2">Tambah Tahun Akademik Baru</label>
-                        <div class="form-row align-items-center">
-                            <div class="col-sm-8 mb-2 mb-sm-0">
-                                <input type="text" name="year" class="form-control" placeholder="Contoh: {{ $suggestedNextYear }}" value="{{ old('year', $suggestedNextYear) }}" required pattern="\d{4}/\d{4}" title="Format YYYY/YYYY">
-                                <select name="semester" class="form-control mt-2" required><option value="Gasal">Gasal</option><option value="Genap">Genap</option></select>
+                    <!-- Info Penentuan Tahun Akademik Otomatis -->
+                    <div class="p-3 mb-3 rounded border" style="background:#f0fdfa; border-color:#ccfbf1 !important;">
+                        <div class="d-flex flex-column flex-sm-row align-items-sm-center justify-content-between mb-2">
+                            <div class="d-flex align-items-center mb-1 mb-sm-0">
+                                <div class="rounded-circle d-flex align-items-center justify-content-center mr-2 text-white" style="width: 28px; height: 28px; background: #0d9488;">
+                                    <i class="fas fa-calendar-check" style="font-size: 0.85rem;"></i>
+                                </div>
+                                <span class="font-weight-bold text-dark" style="font-size: 0.95rem;">Tahun Akademik Otomatis Aktif</span>
                             </div>
-                            <div class="col-sm-4">
-                                <button type="submit" class="btn btn-teal-primary btn-block"><i class="fas fa-plus-circle mr-1"></i>Tambah & Aktifkan</button>
-                            </div>
+                            <span class="badge badge-success px-2.5 py-1.5 font-weight-bold" style="font-size: 0.82rem; background: #10b981;">
+                                <i class="fas fa-check-circle mr-1"></i> {{ $activeAcademicYear }}
+                            </span>
                         </div>
-                        <small class="text-muted d-block mt-2">Tahun akademik baru langsung menjadi periode aktif untuk laporan berikutnya.</small>
-                    </form>
+                        <p class="text-muted small mb-0" style="line-height: 1.5;">
+                            Periode aktif ditentukan otomatis sesuai bulan berjalan / pelaporan masuk:
+                            <br>• <strong>Agustus – Desember</strong>: Semester <strong>Gasal</strong>
+                            <br>• <strong>Januari – Juli</strong>: Semester <strong>Genap</strong>
+                        </p>
+                    </div>
                     <div class="table-responsive">
                         <table class="table table-hover mb-0">
                             <thead class="thead-light"><tr><th>Tahun Akademik</th><th>Status</th><th class="text-right">Aksi</th></tr></thead>
@@ -366,26 +377,28 @@
                 </div>
             </div>
             <a href="{{ route('reports.inbox', ['academic_year' => $selectedAcademicYear]) }}" class="btn btn-sm font-weight-bold px-3 py-2 text-dark shadow-sm" style="background: #fde68a; border-radius: 8px;">
-                Buka Inbox Verifikasi <i class="fas fa-arrow-right ml-1"></i>
+                Buka Inbox Laporan <i class="fas fa-arrow-right ml-1"></i>
             </a>
         </div>
     @endif
 
-    <!-- 3 KPI Stat Cards Row (Sederhana & Sesuai Permintaan) -->
+    <!-- 3 KPI Stat Cards Row -->
     <div class="row mb-4">
         <!-- 1. Total Laporan -->
         <div class="col-md-4 mb-3 mb-md-0">
-            <div class="card feature-card h-100 p-3">
-                <div class="d-flex align-items-center justify-content-between">
+            <div class="card border-0 shadow-sm h-100" style="border-radius:16px;background:#fff;border-left:5px solid #2563eb !important;">
+                <div class="card-body d-flex flex-column justify-content-between p-4">
+                    <div class="d-flex align-items-center justify-content-between mb-2">
+                        <div class="text-uppercase font-weight-bold small text-muted" style="letter-spacing:.5px;">Total Laporan</div>
+                        <div class="rounded-circle d-flex align-items-center justify-content-center" style="width:38px;height:38px;background:#eff6ff;color:#2563eb;">
+                            <i class="fas fa-folder-open"></i>
+                        </div>
+                    </div>
                     <div>
-                        <div class="text-xs font-weight-bold text-muted text-uppercase mb-1">Total Laporan</div>
-                        <div class="h3 mb-0 font-weight-bold text-gray-900">{{ $totalReports }}</div>
+                        <div class="font-weight-bold text-dark" style="font-size:2.2rem;line-height:1.1;">{{ $totalReports }}</div>
                         <small class="text-muted">
                             {{ $selectedAcademicYear === 'all' ? 'Seluruh Periode' : 'T.A. ' . $selectedAcademicYear }}
                         </small>
-                    </div>
-                    <div class="metric-icon-box" style="background: #eff6ff; color: #2563eb;">
-                        <i class="fas fa-folder-open fa-lg"></i>
                     </div>
                 </div>
             </div>
@@ -394,33 +407,35 @@
         <!-- 2. Antrean Verifikasi -->
         <div class="col-md-4 mb-3 mb-md-0">
             <a href="{{ route('reports.inbox', ['academic_year' => $selectedAcademicYear]) }}" class="text-decoration-none">
-                <div class="card feature-card h-100 p-3" style="transition: transform 0.2s, box-shadow 0.2s;">
-                    <div class="d-flex align-items-center justify-content-between">
-                        <div>
-                            <div class="text-xs font-weight-bold text-muted text-uppercase mb-1">Antrean Verifikasi</div>
-                            <div class="h3 mb-0 font-weight-bold text-amber-600" style="color: #d97706;">{{ $pendingCount }}</div>
-                            <small class="text-muted">Buka Inbox Verifikasi <i class="fas fa-arrow-right ml-1"></i></small>
+                <div class="card border-0 shadow-sm h-100" style="border-radius:16px;background:#fff;border-left:5px solid #f59e0b !important;">
+                    <div class="card-body d-flex flex-column justify-content-between p-4">
+                        <div class="d-flex align-items-center justify-content-between mb-2">
+                            <div class="text-uppercase font-weight-bold small text-muted" style="letter-spacing:.5px;">Antrean Verifikasi</div>
+                            <div class="rounded-circle d-flex align-items-center justify-content-center" style="width:38px;height:38px;background:#fef3c7;color:#b45309;">
+                                <i class="fas fa-hourglass-half"></i>
+                            </div>
                         </div>
-                        <div class="metric-icon-box" style="background: #fffbeb; color: #d97706;">
-                            <i class="fas fa-hourglass-half fa-lg"></i>
+                        <div>
+                            <div class="font-weight-bold text-dark" style="font-size:2.2rem;line-height:1.1;">{{ $pendingCount }}</div>
                         </div>
                     </div>
                 </div>
             </a>
         </div>
 
-        <!-- 3. Terverifikasi (Riwayat Laporan) -->
+        <!-- 3. Riwayat Laporan -->
         <div class="col-md-4">
             <a href="{{ route('reports.history', ['academic_year' => $selectedAcademicYear]) }}" class="text-decoration-none">
-                <div class="card feature-card h-100 p-3" style="transition: transform 0.2s, box-shadow 0.2s;">
-                    <div class="d-flex align-items-center justify-content-between">
-                        <div>
-                            <div class="text-xs font-weight-bold text-muted text-uppercase mb-1">Riwayat Terverifikasi</div>
-                            <div class="h3 mb-0 font-weight-bold text-emerald-600" style="color: #059669;">{{ $verifiedCount }}</div>
-                            <small class="text-muted">Lihat Riwayat Laporan <i class="fas fa-arrow-right ml-1"></i></small>
+                <div class="card border-0 shadow-sm h-100" style="border-radius:16px;background:#fff;border-left:5px solid #10b981 !important;">
+                    <div class="card-body d-flex flex-column justify-content-between p-4">
+                        <div class="d-flex align-items-center justify-content-between mb-2">
+                            <div class="text-uppercase font-weight-bold small text-muted" style="letter-spacing:.5px;">Riwayat Terverifikasi</div>
+                            <div class="rounded-circle d-flex align-items-center justify-content-center" style="width:38px;height:38px;background:#ecfdf5;color:#059669;">
+                                <i class="fas fa-history"></i>
+                            </div>
                         </div>
-                        <div class="metric-icon-box" style="background: #ecfdf5; color: #059669;">
-                            <i class="fas fa-history fa-lg"></i>
+                        <div>
+                            <div class="font-weight-bold text-dark" style="font-size:2.2rem;line-height:1.1;">{{ $verifiedCount }}</div>
                         </div>
                     </div>
                 </div>
@@ -457,11 +472,18 @@
         <!-- Grafik 2: Proporsi Tingkat Keparahan (Donut Chart) -->
         <div class="col-xl-4 col-lg-5">
             <div class="card section-card h-100 overflow-hidden">
-                <div class="card-header py-3 px-4 bg-white border-bottom">
-                    <h6 class="m-0 font-weight-bold text-dark" style="font-size: 1.05rem;">
-                        <i class="fas fa-chart-pie mr-2 text-warning"></i> Kategori Pelanggaran
-                    </h6>
-                    <small class="text-muted">Proporsi tingkat keparahan kasus</small>
+                <div class="card-header py-3 px-4 bg-white border-bottom d-flex align-items-center justify-content-between">
+                    <div>
+                        <h6 class="m-0 font-weight-bold text-dark" style="font-size: 1.05rem;">
+                            <i class="fas fa-chart-pie mr-2 text-warning"></i> Kategori Pelanggaran
+                        </h6>
+                        <small class="text-muted">Proporsi tingkat keparahan kasus</small>
+                    </div>
+                    <button type="button" class="btn btn-sm btn-light border font-weight-bold px-2 py-1"
+                            id="expandSevDonutBtn"
+                            style="font-size: 0.75rem; border-radius: 8px; color: #0d9488;">
+                        <i class="fas fa-expand-alt mr-1"></i> Perbesar
+                    </button>
                 </div>
                 <div class="card-body p-4 d-flex flex-column align-items-center justify-content-center">
                     <div style="position: relative; height: 210px; width: 100%;">
@@ -503,28 +525,28 @@
         </div>
 
         <div class="card-body p-4">
-            <!-- Nav Tabs Pilihan Fakultas -->
-            <ul class="nav faculty-nav-tabs mb-4" id="facultyTabs" role="tablist">
-                @php $isFirst = true; @endphp
-                @foreach($facultyStats as $facName => $stats)
-                    @php $slug = Str::slug($facName); @endphp
-                    <li class="nav-item" role="presentation">
-                        <button class="nav-link {{ $isFirst ? 'active' : '' }}" 
-                                id="tab-btn-{{ $slug }}" 
-                                data-toggle="tab" 
-                                data-target="#tab-pane-{{ $slug }}" 
-                                type="button" 
-                                role="tab" 
-                                aria-controls="tab-pane-{{ $slug }}" 
-                                aria-selected="{{ $isFirst ? 'true' : 'false' }}">
-                            <i class="fas fa-graduation-cap"></i>
-                            <span>{{ \App\Http\Controllers\ReportController::facultyDisplayName($facName) }}</span>
-                            <span class="badge-count">{{ $stats['total'] }} Kasus</span>
-                        </button>
-                    </li>
-                    @php $isFirst = false; @endphp
-                @endforeach
-            </ul>
+            <!-- Dropdown Pilihan Fakultas -->
+            <div class="d-flex flex-column flex-sm-row align-items-sm-center justify-content-between mb-4 p-3 rounded-lg" style="background: #f8fafc; border: 1px solid #e2e8f0; gap: 12px;">
+                <div class="d-flex align-items-center">
+                    <div class="rounded-circle d-flex align-items-center justify-content-center mr-3 text-white flex-shrink-0" style="width: 40px; height: 40px; background: #0f766e;">
+                        <i class="fas fa-graduation-cap" style="font-size: 1rem;"></i>
+                    </div>
+                    <div>
+                        <div class="text-xs font-weight-bold text-uppercase text-muted" style="letter-spacing: 0.5px;">Pilih Fakultas</div>
+                        <div class="font-weight-bold text-dark small">Tampilkan analisis prodi dan daftar laporan per-fakultas</div>
+                    </div>
+                </div>
+                <div style="min-width: 260px; max-width: 380px;" class="w-100">
+                    <select class="form-control custom-select font-weight-bold" id="facultySelectDropdown" style="height: 44px; border-radius: 10px; border: 1.5px solid #cbd5e1; font-size: 0.9rem; color: #0f766e; background-color: #ffffff; padding-left: 14px; padding-right: 36px; cursor: pointer; box-shadow: 0 2px 6px rgba(0,0,0,0.03);">
+                        @foreach($facultyStats as $facName => $stats)
+                            @php $slug = Str::slug($facName); @endphp
+                            <option value="{{ $slug }}">
+                                {{ \App\Http\Controllers\ReportController::facultyDisplayName($facName) }} ({{ $stats['total'] }} Kasus)
+                            </option>
+                        @endforeach
+                    </select>
+                </div>
+            </div>
 
             <!-- Tab Panes Content Per Fakultas -->
             <div class="tab-content" id="facultyTabsContent">
@@ -603,109 +625,115 @@
                             </div>
                         </div>
 
-                        <!-- Row 2: Tabel Daftar Laporan Pelanggaran Pada Fakultas Ini -->
-                        <div class="border rounded-lg overflow-hidden bg-white">
-                            <div class="p-3 bg-light border-bottom d-flex flex-column flex-sm-row align-items-sm-center justify-content-between">
-                                <div class="font-weight-bold text-dark small text-uppercase mb-2 mb-sm-0">
-                                    <i class="fas fa-list-ul mr-1" style="color: #0f766e;"></i> Daftar Laporan: {{ \App\Http\Controllers\ReportController::facultyDisplayName($facName) }}
-                                </div>
-                                <div class="d-flex align-items-center" style="gap: 8px;">
-                                    <div class="position-relative">
-                                        <input type="text" 
-                                               class="form-control form-control-sm pl-4 table-search-input" 
-                                               data-target="table_{{ $slug }}" 
-                                               placeholder="Cari mahasiswa / NIM..." 
-                                               style="border-radius: 8px; width: 220px; font-size: 0.82rem;">
-                                        <i class="fas fa-search position-absolute text-muted" style="left: 10px; top: 9px; font-size: 0.75rem;"></i>
-                                    </div>
+                        <!-- Row 2: Tabel Kasus Terbaru (Kaya Kajur - Laporan Teratas) -->
+                        <div class="card shadow mb-4">
+                            <div class="card-header py-3 d-flex flex-column flex-sm-row justify-content-between align-items-sm-center bg-white" style="gap: 10px;">
+                                <h6 class="m-0 font-weight-bold text-dark">
+                                    <i class="fas fa-list-alt text-info mr-1"></i> Laporan Terbaru — {{ \App\Http\Controllers\ReportController::facultyDisplayName($facName) }}
+                                </h6>
+                                <div class="d-flex align-items-center flex-wrap" style="gap: 8px;">
+                                    <a href="{{ route('reports.inbox', ['academic_year' => $selectedAcademicYear]) }}" 
+                                       class="btn btn-sm font-weight-bold px-2.5 py-1.5 d-inline-flex align-items-center shadow-sm" 
+                                       style="background: #fffbeb; border: 1px solid #fde68a; color: #b45309; border-radius: 8px; font-size: 0.82rem;"
+                                       title="Buka Inbox Laporan">
+                                        <i class="fas fa-inbox mr-1.5" style="color: #d97706;"></i> Inbox Laporan
+                                    </a>
+                                    <a href="{{ route('reports.history', ['academic_year' => $selectedAcademicYear]) }}" 
+                                       class="btn btn-sm font-weight-bold px-2.5 py-1.5 d-inline-flex align-items-center shadow-sm" 
+                                       style="background: #f0fdfa; border: 1px solid #ccfbf1; color: #0f766e; border-radius: 8px; font-size: 0.82rem;"
+                                       title="Buka Riwayat Laporan Terverifikasi">
+                                        <i class="fas fa-history mr-1.5" style="color: #0d9488;"></i> Riwayat Laporan
+                                    </a>
                                 </div>
                             </div>
-
-                            <div class="table-responsive report-list-scroll">
-                                <table class="table modern-table mb-0" id="table_{{ $slug }}">
-                                    <thead>
-                                        <tr>
-                                            <th style="width: 170px;">No. Laporan</th>
-                                            <th style="width: 130px;">Tgl Kejadian</th>
-                                            <th>Mahasiswa Terlapor</th>
-                                            <th>Program Studi</th>
-                                            <th style="width: 110px;" class="text-center">Kategori</th>
-                                            <th style="width: 180px;" class="text-center">Status</th>
-                                            <th style="width: 110px;" class="text-center">Aksi</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody>
-                                        @forelse($reports->take(10) as $rep)
+                            <div class="card-body p-0">
+                                <div class="table-responsive">
+                                    <table class="table modern-table mb-0">
+                                        <thead>
                                             <tr>
-                                                <td>
-                                                    <span class="report-num-badge">
-                                                        {{ $rep->report_number }}
-                                                    </span>
-                                                    @if($rep->evidence_path)
-                                                        <span class="text-muted ml-1" title="Terdapat berkas bukti"><i class="fas fa-paperclip text-info" style="font-size: 0.8rem;"></i></span>
-                                                    @endif
-                                                </td>
-                                                <td class="text-muted" style="white-space: nowrap;">
-                                                    <i class="fas fa-calendar-alt text-muted mr-1"></i>
-                                                    {{ $rep->incident_date ? $rep->incident_date->format('d M Y') : '-' }}
-                                                </td>
-                                                <td>
-                                                    <div class="font-weight-bold text-dark">{{ $rep->student_name }}</div>
-                                                    <div class="text-xs text-muted font-weight-bold">NIM: {{ $rep->student_nim }}</div>
-                                                </td>
-                                                <td>
-                                                    <span class="badge badge-light border text-dark font-weight-bold px-2 py-1" style="font-size: 0.82rem;">
-                                                        {{ $rep->department_name }}
-                                                    </span>
-                                                </td>
-                                                <td class="text-center">
-                                                    @php
-                                                        $sevStyle = match($rep->severity) {
-                                                            'Berat'  => 'background: #fef2f2; color: #dc2626; border: 1px solid #fee2e2;',
-                                                            'Sedang' => 'background: #fffbeb; color: #b45309; border: 1px solid #fef3c7;',
-                                                            default  => 'background: #ecfdf5; color: #059669; border: 1px solid #d1fae5;',
-                                                        };
-                                                    @endphp
-                                                    <span class="badge px-2.5 py-1 font-weight-bold" style="{{ $sevStyle }} border-radius: 8px;">
-                                                        {{ $rep->severity ?? 'Ringan' }}
-                                                    </span>
-                                                </td>
-                                                <td class="text-center">
-                                                    <span class="report-status-badge {{ $rep->status_badge_class }}">
-                                                        <span class="report-status-icon">
-                                                            <i class="fas {{ in_array($rep->status, ['pending', 'dilaporkan']) ? 'fa-clock' : ($rep->status === 'ditolak' ? 'fa-times' : 'fa-check') }}"></i>
+                                                <th style="width: 170px;">NO. LAPORAN</th>
+                                                <th style="width: 130px;">TGL KEJADIAN</th>
+                                                <th>MAHASISWA TERLAPOR</th>
+                                                <th>PROGRAM STUDI</th>
+                                                <th style="width: 110px;" class="text-center">KATEGORI</th>
+                                                <th style="width: 180px;" class="text-center">STATUS</th>
+                                                <th style="width: 110px;" class="text-center">AKSI</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            @forelse($reports->take(5) as $rep)
+                                                <tr>
+                                                    <td>
+                                                        <span class="report-num-badge">
+                                                            {{ $rep->report_number }}
                                                         </span>
-                                                        {{ $rep->status_label }}
-                                                    </span>
-                                                </td>
-                                                <td class="text-center">
-                                                    <a href="{{ route('reports.show', ['id' => $rep->id, 'return_to' => request()->getRequestUri()]) }}" class="btn btn-sm btn-outline-secondary font-weight-bold px-3 py-1.5" style="border-radius: 8px; font-size: 0.82rem;" title="Lihat Detail">
-                                                        Detail
-                                                    </a>
-                                                </td>
-                                            </tr>
-                                        @empty
-                                            <tr>
-                                                <td colspan="7" class="text-center py-5 text-muted">
-                                                    <i class="fas fa-clipboard-check fa-3x mb-2 text-muted" style="opacity: 0.35;"></i>
-                                                    <div class="font-weight-bold">Tidak ada laporan pelanggaran pada {{ \App\Http\Controllers\ReportController::facultyDisplayName($facName) }}.</div>
-                                                    <small class="text-muted">Data akan otomatis terisi ketika terdapat laporan baru pada fakultas ini.</small>
-                                                </td>
-                                            </tr>
-                                        @endforelse
-                                    </tbody>
-                                </table>
-                            </div>
-                            @if($reports->count() > 10)
-                                <div class="px-3 py-2 border-top small text-muted">Menampilkan 10 dari {{ $reports->count() }} laporan.</div>
-                            @endif
-                            <div class="px-3 py-3 border-top d-flex flex-wrap justify-content-end" style="gap: 8px;">
-                                <a href="{{ route('reports.history') }}" class="btn btn-sm btn-outline-primary font-weight-bold">
-                                    <i class="fas fa-history mr-1"></i> Lihat Riwayat
-                                </a>
-                                <a href="{{ route('reports.inbox') }}" class="btn btn-sm btn-primary font-weight-bold">
-                                    <i class="fas fa-inbox mr-1"></i> Buka Inbox Verifikasi
-                                </a>
+                                                        @if($rep->evidence_path)
+                                                            <span class="text-muted ml-1" title="Terdapat berkas bukti"><i class="fas fa-paperclip text-info" style="font-size: 0.8rem;"></i></span>
+                                                        @endif
+                                                    </td>
+                                                    <td class="text-muted" style="white-space: nowrap;">
+                                                        <i class="fas fa-calendar-alt text-muted mr-1"></i>
+                                                        {{ $rep->incident_date ? $rep->incident_date->format('d M Y') : '-' }}
+                                                    </td>
+                                                    <td>
+                                                        <div class="font-weight-bold text-dark">{{ $rep->student_name }}</div>
+                                                        <div class="text-xs text-muted font-weight-bold">NIM: {{ $rep->student_nim }}</div>
+                                                    </td>
+                                                    <td>
+                                                        <span class="badge badge-light border text-dark font-weight-bold px-2 py-1" style="font-size: 0.82rem;">
+                                                            {{ $rep->department_name }}
+                                                        </span>
+                                                    </td>
+                                                    <td class="text-center">
+                                                        @php
+                                                            $sevStyle = match($rep->severity) {
+                                                                'Berat'  => 'background: #fef2f2; color: #dc2626; border: 1px solid #fee2e2;',
+                                                                'Sedang' => 'background: #fffbeb; color: #b45309; border: 1px solid #fef3c7;',
+                                                                default  => 'background: #ecfdf5; color: #059669; border: 1px solid #d1fae5;',
+                                                            };
+                                                        @endphp
+                                                        <span class="badge px-2.5 py-1 font-weight-bold" style="{{ $sevStyle }} border-radius: 8px;">
+                                                            {{ $rep->severity ?? 'Ringan' }}
+                                                        </span>
+                                                    </td>
+                                                    <td class="text-center">
+                                                        <span class="report-status-badge {{ $rep->status_badge_class }}">
+                                                            <span class="report-status-icon">
+                                                                <i class="fas {{ $rep->status_icon }}"></i>
+                                                            </span>
+                                                            {{ $rep->status_label }}
+                                                        </span>
+                                                    </td>
+                                                    <td class="text-center">
+                                                        @if(in_array($rep->status, ['pending', 'dilaporkan']))
+                                                            <a href="{{ route('reports.show', ['id' => $rep->id, 'return_to' => request()->getRequestUri()]) }}" 
+                                                               class="btn btn-sm font-weight-bold text-white px-3 py-1.5 shadow-sm d-inline-flex align-items-center" 
+                                                               style="background: linear-gradient(135deg, #d97706 0%, #f59e0b 100%); border-radius: 8px; font-size: 0.82rem; border: none; box-shadow: 0 4px 10px rgba(217,119,6,0.25);" 
+                                                               title="Verifikasi Laporan">
+                                                                <i class="fas fa-check-circle mr-1.5"></i> Verifikasi
+                                                            </a>
+                                                        @else
+                                                            <a href="{{ route('reports.show', ['id' => $rep->id, 'return_to' => request()->getRequestUri()]) }}" 
+                                                               class="btn btn-sm btn-outline-secondary font-weight-bold px-3 py-1.5 d-inline-flex align-items-center" 
+                                                               style="border-radius: 8px; font-size: 0.82rem;" 
+                                                               title="Lihat Detail">
+                                                                Detail
+                                                            </a>
+                                                        @endif
+                                                    </td>
+                                                </tr>
+                                            @empty
+                                                <tr>
+                                                    <td colspan="7" class="text-center py-5 text-muted">
+                                                        <i class="fas fa-clipboard-check fa-3x mb-2 text-muted" style="opacity: 0.35;"></i>
+                                                        <div class="font-weight-bold">Belum ada laporan di Fakultas {{ \App\Http\Controllers\ReportController::facultyDisplayName($facName) }}.</div>
+                                                        <small class="text-muted">Data akan otomatis terisi ketika terdapat laporan baru pada fakultas ini.</small>
+                                                    </td>
+                                                </tr>
+                                            @endforelse
+                                        </tbody>
+                                    </table>
+                                </div>
                             </div>
                         </div>
 
@@ -719,11 +747,28 @@
     <!-- Chart.js Scripts -->
     <script>
         document.addEventListener('DOMContentLoaded', function () {
-            // Helper smooth switch to faculty tab
+            // Dropdown switch untuk konten fakultas
+            const facultySelect = document.getElementById('facultySelectDropdown');
+            if (facultySelect) {
+                facultySelect.addEventListener('change', function () {
+                    const targetSlug = this.value;
+                    document.querySelectorAll('#facultyTabsContent .tab-pane').forEach(function (pane) {
+                        pane.classList.remove('show', 'active');
+                    });
+                    const targetPane = document.getElementById('tab-pane-' + targetSlug);
+                    if (targetPane) {
+                        targetPane.classList.add('show', 'active');
+                        window.dispatchEvent(new Event('resize'));
+                    }
+                });
+            }
+
+            // Helper smooth switch to faculty
             window.switchToFacultyTab = function(slug) {
-                const tabBtn = document.getElementById('tab-btn-' + slug);
-                if (tabBtn) {
-                    $(tabBtn).tab('show');
+                const selectEl = document.getElementById('facultySelectDropdown');
+                if (selectEl) {
+                    selectEl.value = slug;
+                    selectEl.dispatchEvent(new Event('change'));
                     document.getElementById('sectionPerFakultas').scrollIntoView({ behavior: 'smooth' });
                 }
             };
@@ -833,8 +878,9 @@
                 }
             });
 
-            // Klik diagram donut untuk memperbesar grafik
+            // Klik diagram donut atau tombol untuk memperbesar grafik
             const sevCanvas = document.getElementById('severityDonutChart');
+            const expandSevBtn = document.getElementById('expandSevDonutBtn');
             const openSevModal = function() {
                 openChartModal(
                     'Proporsi Kategori Tingkat Keparahan Kasus',
@@ -853,6 +899,9 @@
                 sevCanvas.style.cursor = 'pointer';
                 sevCanvas.title = 'Klik untuk memperbesar grafik';
                 sevCanvas.addEventListener('click', openSevModal);
+            }
+            if (expandSevBtn) {
+                expandSevBtn.addEventListener('click', openSevModal);
             }
 
             // 3. Mini Charts untuk Masing-masing Fakultas di Tab Panes

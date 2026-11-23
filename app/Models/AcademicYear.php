@@ -16,17 +16,51 @@ class AcademicYear extends Model
     ];
 
     /**
+     * Tentukan Tahun Akademik aktif otomatis berdasarkan tanggal / bulan berjalan:
+     * - Agustus - Desember (Bulan 8 - 12): Gasal (contoh: 2026/2027 Gasal)
+     * - Januari - Juli (Bulan 1 - 7): Genap (contoh: 2026/2027 Genap)
+     */
+    public static function getAutomaticActiveYear(?\DateTimeInterface $date = null): string
+    {
+        $target = $date ?: now();
+        $month = (int) $target->format('n');
+        $year = (int) $target->format('Y');
+
+        if ($month >= 8) {
+            // Agustus s.d. Desember
+            return $year . '/' . ($year + 1) . ' Gasal';
+        } else {
+            // Januari s.d. Juli
+            return ($year - 1) . '/' . $year . ' Genap';
+        }
+    }
+
+    /**
      * Get currently active academic year name.
+     * Otomatis sinkronisasi dengan aturan kalender akademik bulan berjalan.
      */
     public static function getActiveYear(): string
     {
-        $active = static::where('is_active', true)->orderBy('id', 'desc')->first();
-        if ($active) {
-            return $active->year;
+        $autoYear = static::getAutomaticActiveYear();
+
+        try {
+            $currentActive = static::where('is_active', true)->first();
+            if (!$currentActive || $currentActive->year !== $autoYear) {
+                static::query()->update(['is_active' => false]);
+                $record = static::firstOrCreate(
+                    ['year' => $autoYear],
+                    ['is_active' => true]
+                );
+                if (!$record->is_active) {
+                    $record->is_active = true;
+                    $record->save();
+                }
+            }
+        } catch (\Throwable $e) {
+            // Fallback gracefully jika database belum siap / mode test
         }
 
-        // Fallback or default
-        return '2026/2027 Gasal';
+        return $autoYear;
     }
 
     public function getYearOnlyAttribute(): string

@@ -29,8 +29,65 @@
     <script>
         // Setel animasi segera setelah Chart.js dimuat, sebelum script dashboard membuat grafik.
         if (window.Chart && Chart.defaults) {
-            Chart.defaults.animation.duration = 1700;
-            Chart.defaults.animation.easing = 'easeOutBounce';
+            Chart.defaults.animation.duration = 1400;
+            Chart.defaults.animation.easing = 'easeOutQuart';
+            Chart.defaults.resizeDelay = 250;
+
+            // 1. Diagram Batang (Bar Chart): tumbuh dari bawah untuk vertikal, muncul dari samping untuk horizontal
+            if (Chart.overrides && Chart.overrides.bar) {
+                Chart.overrides.bar.animations = {
+                    x: {
+                        type: 'number',
+                        easing: 'easeOutQuart',
+                        duration: 1400,
+                        from: function(ctx) {
+                            if (ctx.type === 'data' && ctx.chart && ctx.chart.options && ctx.chart.options.indexAxis === 'y' && ctx.chart.scales && ctx.chart.scales.x) {
+                                return ctx.chart.scales.x.getPixelForValue(0);
+                            }
+                        },
+                        delay: function(ctx) {
+                            if (ctx.type === 'data' && ctx.mode === 'default' && ctx.dataIndex !== undefined) {
+                                return ctx.dataIndex * 80;
+                            }
+                            return 0;
+                        }
+                    },
+                    y: {
+                        type: 'number',
+                        easing: 'easeOutQuart',
+                        duration: 1400,
+                        from: function(ctx) {
+                            if (ctx.type === 'data' && ctx.chart && ctx.chart.options && ctx.chart.options.indexAxis !== 'y' && ctx.chart.scales && ctx.chart.scales.y) {
+                                return ctx.chart.scales.y.getPixelForValue(0);
+                            }
+                        },
+                        delay: function(ctx) {
+                            if (ctx.type === 'data' && ctx.mode === 'default' && ctx.dataIndex !== undefined) {
+                                return ctx.dataIndex * 80;
+                            }
+                            return 0;
+                        }
+                    }
+                };
+            }
+
+            // 2. Diagram Donut & Pie: berputar melingkar (animateRotate)
+            if (Chart.overrides && Chart.overrides.doughnut) {
+                Chart.overrides.doughnut.animation = {
+                    animateRotate: true,
+                    animateScale: false,
+                    duration: 1500,
+                    easing: 'easeOutQuart'
+                };
+            }
+            if (Chart.overrides && Chart.overrides.pie) {
+                Chart.overrides.pie.animation = {
+                    animateRotate: true,
+                    animateScale: false,
+                    duration: 1500,
+                    easing: 'easeOutQuart'
+                };
+            }
         }
     </script>
 
@@ -280,18 +337,28 @@
         .border-left-info { border-left: 4px solid #0891b2 !important; }
 
         /* ── Chart expand modal overlay ── */
-        #chartModal {
+        #chartModal, #warekChartModal, #warekDeptModal {
             display: none;
             position: fixed;
             top: 0; left: 0; right: 0; bottom: 0;
             background: rgba(15, 23, 42, 0.75);
-            backdrop-filter: blur(5px);
+            backdrop-filter: blur(8px);
+            -webkit-backdrop-filter: blur(8px);
             z-index: 999999 !important;
             align-items: center;
             justify-content: center;
+            opacity: 0;
+            transition: opacity 0.28s cubic-bezier(0.16, 1, 0.3, 1);
         }
-        #chartModal.open { display: flex !important; }
-        #chartModal .chart-modal-box {
+        #chartModal.open, #warekChartModal.open, #warekDeptModal.open {
+            display: flex !important;
+            opacity: 1;
+            animation: sipmaModalBackdropFadeIn 0.28s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+        #chartModal.closing, #warekChartModal.closing, #warekDeptModal.closing {
+            animation: sipmaModalBackdropFadeOut 0.22s ease-in forwards;
+        }
+        #chartModal .chart-modal-box, #warekChartModal > div, #warekDeptModal > div {
             background: #ffffff;
             border-radius: 20px;
             padding: 28px;
@@ -300,7 +367,47 @@
             max-height: 88vh;
             overflow-y: auto;
             position: relative;
-            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
+            box-shadow: 0 25px 60px -15px rgba(0, 0, 0, 0.55), 0 0 1px rgba(0,0,0,0.2);
+            transform: translateY(18px);
+            opacity: 0;
+            transition: transform 0.28s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.25s ease;
+        }
+        #chartModal.open .chart-modal-box, #warekChartModal.open > div, #warekDeptModal.open > div {
+            transform: translateY(0);
+            opacity: 1;
+            animation: sipmaModalSlideIn 0.3s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+        #chartModal.closing .chart-modal-box, #warekChartModal.closing > div, #warekDeptModal.closing > div {
+            animation: sipmaModalSlideOut 0.2s cubic-bezier(0.4, 0, 1, 1) forwards;
+        }
+
+        @keyframes sipmaModalBackdropFadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+        @keyframes sipmaModalBackdropFadeOut {
+            from { opacity: 1; }
+            to { opacity: 0; }
+        }
+        @keyframes sipmaModalSlideIn {
+            0% {
+                opacity: 0;
+                transform: translateY(22px);
+            }
+            100% {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+        @keyframes sipmaModalSlideOut {
+            0% {
+                opacity: 1;
+                transform: translateY(0);
+            }
+            100% {
+                opacity: 0;
+                transform: translateY(18px);
+            }
         }
         #chartModal .close-modal-btn {
             position: absolute;
@@ -377,7 +484,7 @@
                     <i class="fas fa-home"></i>
                     <span>
                         @if(auth()->user()->isKemahasiswaan())
-                            Dashboard Super Admin
+                            Dashboard Admin
                         @elseif(auth()->user()->isKajur())
                             Dashboard Kajur
                         @else
@@ -391,9 +498,13 @@
             <div class="sidebar-heading">Menu Kasus & Pelaporan</div>
 
             @php
-                $isInboxActive = request()->routeIs('reports.inbox') || (request()->routeIs('reports.show') && isset($report) && in_array($report->status, ['pending', 'dilaporkan']));
-                $isHistoryActive = request()->routeIs('reports.history') || (auth()->user()->isKemahasiswaan() && request()->routeIs('reports.index')) || (request()->routeIs('reports.show') && (!isset($report) || !in_array($report->status, ['pending', 'dilaporkan'])));
-                $isKajurDataActive = request()->routeIs('reports.index') || request()->routeIs('reports.show') || request()->routeIs('reports.history');
+                if (auth()->user()->isKajur()) {
+                    $isInboxActive = request()->routeIs('reports.inbox') || (request()->routeIs('reports.show') && isset($report) && $report->status === 'dikonfirmasi');
+                    $isHistoryActive = request()->routeIs('reports.history') || (request()->routeIs('reports.show') && isset($report) && $report->status !== 'dikonfirmasi');
+                } else {
+                    $isInboxActive = request()->routeIs('reports.inbox') || (request()->routeIs('reports.show') && isset($report) && in_array($report->status, ['pending', 'dilaporkan']));
+                    $isHistoryActive = request()->routeIs('reports.history') || (auth()->user()->isKemahasiswaan() && request()->routeIs('reports.index')) || (request()->routeIs('reports.show') && (!isset($report) || !in_array($report->status, ['pending', 'dilaporkan'])));
+                }
             @endphp
 
             @if(auth()->user()->isKemahasiswaan() || auth()->user()->isKajur())
@@ -405,24 +516,17 @@
             </li>
             @endif
 
-            @if(auth()->user()->isKemahasiswaan())
+            @if(auth()->user()->isKemahasiswaan() || auth()->user()->isKajur())
             <li class="nav-item {{ $isInboxActive ? 'active' : '' }}">
                 <a class="nav-link" href="{{ route('reports.inbox') }}">
                     <i class="fas fa-inbox text-warning"></i>
-                    <span>Inbox Verifikasi</span>
+                    <span>Inbox Laporan</span>
                 </a>
             </li>
             <li class="nav-item {{ $isHistoryActive ? 'active' : '' }}">
                 <a class="nav-link" href="{{ route('reports.history') }}">
                     <i class="fas fa-history text-info"></i>
                     <span>Riwayat Laporan</span>
-                </a>
-            </li>
-            @elseif(auth()->user()->isKajur())
-            <li class="nav-item {{ $isKajurDataActive ? 'active' : '' }}">
-                <a class="nav-link" href="{{ route('reports.index') }}">
-                    <i class="fas fa-clipboard-list text-info"></i>
-                    <span>Data Laporan</span>
                 </a>
             </li>
             @else
@@ -503,16 +607,12 @@
                 <i class="fas fa-paper-plane" aria-hidden="true"></i><span>Pelaporan</span>
             </a>
             @endif
-            @if(auth()->user()->isKemahasiswaan())
+            @if(auth()->user()->isKemahasiswaan() || auth()->user()->isKajur())
             <a class="sipma-mobile-nav-item {{ $isInboxActive ? 'active' : '' }}" href="{{ route('reports.inbox') }}">
-                <i class="fas fa-inbox" aria-hidden="true"></i><span>Inbox</span>
+                <i class="fas fa-inbox" aria-hidden="true"></i><span>Inbox Laporan</span>
             </a>
             <a class="sipma-mobile-nav-item {{ $isHistoryActive ? 'active' : '' }}" href="{{ route('reports.history') }}">
                 <i class="fas fa-history" aria-hidden="true"></i><span>Riwayat</span>
-            </a>
-            @elseif(auth()->user()->isKajur())
-            <a class="sipma-mobile-nav-item {{ $isKajurDataActive ? 'active' : '' }}" href="{{ route('reports.index') }}">
-                <i class="fas fa-clipboard-list" aria-hidden="true"></i><span>Data</span>
             </a>
             @else
             <a class="sipma-mobile-nav-item {{ request()->routeIs('reports.index') || request()->routeIs('reports.show') ? 'active' : '' }}" href="{{ route('reports.index') }}">
@@ -723,6 +823,7 @@
             window.openChartModal = function (title, type, labels, datasets, options) {
                 if (!modal) return;
                 modalTitle.textContent = title;
+                modal.classList.remove('closing');
                 modal.classList.add('open');
 
                 if (modalChart) { 
@@ -771,26 +872,238 @@
                     }
 
                     wrapper.innerHTML = '<canvas id="chartModalCanvas"></canvas>';
-                    const canvas = document.getElementById('chartModalCanvas');
-                    modalChart = new Chart(canvas, {
-                        type: type,
-                        data: { labels: labels, datasets: datasets },
-                        options: Object.assign({
-                            responsive: true,
-                            maintainAspectRatio: false,
-                            animation: { duration: 900, easing: 'easeOutQuart' },
-                            plugins: {
-                                legend: { position: type === 'bar' ? (isHorizontal ? 'bottom' : 'top') : 'bottom' }
+                    
+                    // Render setelah jeda singkat agar modal box selesai terbuka dan ukuran canvas presisi
+                    setTimeout(() => {
+                        const canvas = document.getElementById('chartModalCanvas');
+                        if (!canvas) return;
+
+                        const isHorizontal = options && options.indexAxis === 'y';
+                        const isPieDoughnut = (type === 'doughnut' || type === 'pie');
+                        
+                        // Konfigurasi animasi spesifik saat diperbesar sesuai permintaan user:
+                        // 1. Diagram batang vertikal: tumbuh dari bawah (baseline y=0)
+                        // 2. Diagram batang horizontal: meluncur dari samping kiri (baseline x=0)
+                        // 3. Diagram donut/pie: berputar melingkar (animateRotate)
+                        let modalAnimationConfig = {
+                            duration: 1500,
+                            easing: 'easeOutQuart'
+                        };
+                        let modalAnimationsConfig = undefined;
+
+                        if (isPieDoughnut) {
+                            modalAnimationConfig.animateRotate = true;
+                            modalAnimationConfig.animateScale = false;
+                        } else if (isHorizontal) {
+                            modalAnimationsConfig = {
+                                x: {
+                                    type: 'number',
+                                    easing: 'easeOutQuart',
+                                    duration: 1400,
+                                    from: function(ctx) {
+                                        if (ctx.type === 'data' && ctx.chart && ctx.chart.scales && ctx.chart.scales.x) {
+                                            return ctx.chart.scales.x.getPixelForValue(0);
+                                        }
+                                    },
+                                    delay: function(ctx) {
+                                        if (ctx.type === 'data' && ctx.mode === 'default' && ctx.dataIndex !== undefined) {
+                                            return ctx.dataIndex * 85;
+                                        }
+                                        return 0;
+                                    }
+                                }
+                            };
+                        } else {
+                            // Vertical bar: dari bawah ke atas
+                            modalAnimationsConfig = {
+                                y: {
+                                    type: 'number',
+                                    easing: 'easeOutQuart',
+                                    duration: 1400,
+                                    from: function(ctx) {
+                                        if (ctx.type === 'data' && ctx.chart && ctx.chart.scales && ctx.chart.scales.y) {
+                                            return ctx.chart.scales.y.getPixelForValue(0);
+                                        }
+                                    },
+                                    delay: function(ctx) {
+                                        if (ctx.type === 'data' && ctx.mode === 'default' && ctx.dataIndex !== undefined) {
+                                            return ctx.dataIndex * 85;
+                                        }
+                                        return 0;
+                                    }
+                                }
+                            };
+                        }
+
+                        const modalPlugins = Object.assign({
+                            legend: {
+                                display: options?.plugins?.legend?.display !== false,
+                                position: isPieDoughnut ? 'bottom' : (isHorizontal ? 'bottom' : 'top'),
+                                labels: {
+                                    font: { family: "'Plus Jakarta Sans', sans-serif", weight: '600', size: 12 },
+                                    padding: 14
+                                }
+                            },
+                            tooltip: {
+                                enabled: true,
+                                padding: 10,
+                                cornerRadius: 8
                             }
-                        }, options || {}, { scales: mergedScales })
-                    });
+                        }, options?.plugins || {});
+
+                        modalChart = new Chart(canvas, {
+                            type: type,
+                            data: {
+                                labels: labels,
+                                datasets: datasets.map(ds => Object.assign({}, ds))
+                            },
+                            options: Object.assign({}, options || {}, {
+                                responsive: true,
+                                maintainAspectRatio: false,
+                                resizeDelay: 300,
+                                animation: modalAnimationConfig,
+                                animations: modalAnimationsConfig,
+                                plugins: modalPlugins,
+                                scales: isPieDoughnut ? undefined : mergedScales
+                            })
+                        });
+                    }, 50);
                 }
             };
 
-            if (closeBtn) closeBtn.addEventListener('click', () => modal.classList.remove('open'));
-            if (modal) modal.addEventListener('click', e => { if (e.target === modal) modal.classList.remove('open'); });
-            document.addEventListener('keydown', e => { if (e.key === 'Escape' && modal) modal.classList.remove('open'); });
+            const closeChartModal = () => {
+                if (!modal || !modal.classList.contains('open')) return;
+                modal.classList.add('closing');
+                setTimeout(() => {
+                    modal.classList.remove('open');
+                    modal.classList.remove('closing');
+                    if (modalChart) { 
+                        try { modalChart.destroy(); } catch(e){}
+                        modalChart = null; 
+                    }
+                }, 200);
+            };
+
+            if (closeBtn) closeBtn.addEventListener('click', closeChartModal);
+            if (modal) modal.addEventListener('click', e => { if (e.target === modal) closeChartModal(); });
+            document.addEventListener('keydown', e => { if (e.key === 'Escape' && modal) closeChartModal(); });
         })();
+    </script>
+
+    {{-- ── SIPMA GLOBAL ANIMATION ENGINE ── --}}
+    <script>
+    (function () {
+        'use strict';
+
+        /* ── 1. Count-up animation for stat numbers ── */
+        function countUp(el) {
+            const raw = el.textContent.replace(/[^0-9.]/g, '');
+            const target = parseFloat(raw) || 0;
+            if (target === 0 || isNaN(target)) return;
+            const duration = 850;
+            const start = performance.now();
+            const isInt = Number.isInteger(target);
+            function step(now) {
+                const p = Math.min((now - start) / duration, 1);
+                const eased = 1 - Math.pow(1 - p, 3);
+                const val = eased * target;
+                el.textContent = isInt ? Math.round(val).toLocaleString('id-ID') : val.toFixed(1);
+                if (p < 1) requestAnimationFrame(step);
+                else el.textContent = isInt ? target.toLocaleString('id-ID') : target.toFixed(1);
+            }
+            requestAnimationFrame(step);
+        }
+
+        function initCountUps() {
+            document.querySelectorAll(
+                '.card .h2, .card .h3, .card [style*="font-size:2.2rem"], .card [style*="font-size: 2.2rem"]'
+            ).forEach(el => {
+                el.classList.add('sipma-countup');
+                const card = el.closest('.card');
+                if (!card) { countUp(el); return; }
+                const obs = new IntersectionObserver(entries => {
+                    if (entries[0].isIntersecting) { countUp(el); obs.disconnect(); }
+                }, { threshold: 0.2 });
+                obs.observe(card);
+            });
+        }
+
+        /* ── 2. Card entrance animations — SAFE: skip cards with canvas ── */
+        function initCardAnimations() {
+            let delay = 0;
+            document.querySelectorAll('.card').forEach(card => {
+                // Skip cards that contain a chart canvas — they must stay visible
+                if (card.querySelector('canvas')) return;
+                // Skip cards already in the viewport (above the fold)
+                const rect = card.getBoundingClientRect();
+                const inView = rect.top < window.innerHeight && rect.bottom > 0;
+                if (inView) {
+                    // Already visible: just play a quick fade-up without hiding first
+                    card.style.animation = `sipmaFadeUp 0.5s cubic-bezier(0.22,0.61,0.36,1) ${delay * 0.07}s both`;
+                    delay = Math.min(delay + 1, 8);
+                } else {
+                    // Below fold: use IntersectionObserver to trigger when scrolled to
+                    card.classList.add('sipma-animate');
+                    card.setAttribute('data-anim', 'fade-up');
+                    card.setAttribute('data-delay', String(Math.min((delay % 8) + 1, 8)));
+                    delay++;
+                    const obs = new IntersectionObserver(entries => {
+                        if (entries[0].isIntersecting) {
+                            card.classList.add('sipma-visible');
+                            obs.disconnect();
+                        }
+                    }, { threshold: 0.08 });
+                    obs.observe(card);
+                }
+            });
+        }
+
+        /* ── 3. Alert & table row animations ── */
+        function initMiscAnimations() {
+            document.querySelectorAll('.alert').forEach((el, i) => {
+                el.style.animation = `sipmaSlideLeft 0.4s cubic-bezier(0.22,0.61,0.36,1) ${i * 0.08}s both`;
+            });
+        }
+
+        /* ── 4. Smooth page transition ── */
+        function pageTransition() {
+            const wrapper = document.getElementById('content-wrapper')
+                         || document.querySelector('#wrapper > div');
+            if (!wrapper) return;
+            wrapper.style.opacity = '0';
+            wrapper.style.transform = 'translateY(8px)';
+            wrapper.style.transition = 'opacity 0.38s ease, transform 0.38s ease';
+            // Use double rAF to ensure paint happens before transition
+            requestAnimationFrame(() => requestAnimationFrame(() => {
+                wrapper.style.opacity = '1';
+                wrapper.style.transform = 'translateY(0)';
+            }));
+        }
+
+        /* ── 5. Safety fallback: ensure nothing stays opacity:0 ── */
+        function safetyFallback() {
+            setTimeout(() => {
+                document.querySelectorAll('.sipma-animate:not(.sipma-visible)').forEach(el => {
+                    el.classList.add('sipma-visible');
+                });
+            }, 1500);
+        }
+
+        /* ── Init ── */
+        function init() {
+            pageTransition();
+            initCardAnimations();
+            initMiscAnimations();
+            initCountUps();
+            safetyFallback();
+        }
+
+        if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', init);
+        } else {
+            init();
+        }
+    })();
     </script>
 </body>
 </html>

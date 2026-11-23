@@ -234,7 +234,7 @@
     <div class="card border-0 text-white shadow-sm mb-4 overflow-hidden" style="background: linear-gradient(135deg, #0f766e 0%, #0d9488 50%, #14b8a6 100%); border-radius: 16px;">
         <div class="card-body p-4 p-md-5 d-flex flex-column flex-md-row align-items-md-center justify-content-between position-relative">
             <div style="z-index: 2;">
-                <h2 class="font-weight-bold mb-1 text-white">Selamat Datang, {{ auth()->user()->display_name }}!</h2>
+                <h2 class="font-weight-bold mb-1 text-white">Selamat Datang, {{ auth()->user()->display_name }} <span class="sipma-wave" aria-label="Halo" role="img">👋</span></h2>
                 @if($bridgeProfile && !empty($bridgeProfile['nim']))
                     <div class="d-flex flex-wrap align-items-center mb-3" style="gap: 8px;">
                         <span class="badge" style="background: rgba(255,255,255,0.2); color:#fff; font-size:0.8rem; border-radius:20px; padding: 4px 12px; border: 1px solid rgba(255,255,255,0.3);">
@@ -318,7 +318,7 @@
                     </div>
                     <h6 class="font-weight-bold text-white mb-2" style="font-size: 1rem;">2. Unggah Bukti Digital</h6>
                     <p class="small text-white-50 mb-3" style="line-height: 1.45;">
-                        Mendukung lampiran bukti digital kejadian berupa Foto (JPG, PNG), Berkas Dokumen Resmi (PDF), atau Video singkat (MP4) hingga batas 10 MB untuk memperkuat verifikasi kasus.
+                        Mendukung lampiran bukti digital kejadian berupa Foto (JPG, PNG) maks. 10 MB, Berkas Dokumen Resmi (PDF) maks. 10 MB, atau Video singkat (MP4, MOV, WEBM, 3GP) maks. 15 MB untuk memperkuat verifikasi kasus.
                     </p>
                     <div class="mt-auto pt-2 border-top text-xs font-weight-bold d-flex align-items-center" style="color: #99f6e4; border-color: rgba(255,255,255,0.18) !important;">
                         <i class="fas fa-check-circle mr-1"></i> Mendukung JPG, PNG, PDF & MP4
@@ -477,12 +477,12 @@
             </div>
 
             <!-- ==========================================
-                 LANGKAH 2: WAKTU, TEMPAT & KATEGORI
+                 LANGKAH 2: WAKTU & TEMPAT KEJADIAN
                  ========================================== -->
             <div class="mb-5 pt-3 border-top">
                 <div class="d-flex align-items-center mb-3 mt-3">
                     <span class="step-pill mr-2 text-white" style="background-color: #0f766e;">Langkah 2</span>
-                    <h6 class="font-weight-bold text-dark mb-0" style="font-size: 1.05rem;">Waktu, Lokasi, & Kategori Pelanggaran</h6>
+                    <h6 class="font-weight-bold text-dark mb-0" style="font-size: 1.05rem;">Waktu & Lokasi Kejadian</h6>
                 </div>
 
                 <div class="row">
@@ -525,71 +525,6 @@
                         <small class="text-muted mt-1 d-block">Ruang, gedung, atau area spesifik.</small>
                     </div>
                 </div>
-
-                <!-- Kategori Pelanggaran (Hanya Ringan, Sedang, Berat) -->
-                <div class="mb-3">
-                    <label class="font-weight-bold text-dark small mb-2">
-                        Perkiraan Kategori Pelanggaran <span class="text-danger">*</span>
-                    </label>
-                    <div class="row">
-                        <!-- Ringan -->
-                        <div class="col-md-4 mb-2 mb-md-0">
-                            <label class="severity-option">
-                                <input type="radio" name="severity" value="Ringan" {{ old('severity', 'Ringan') === 'Ringan' ? 'checked' : '' }} required>
-                                <div class="severity-box sev-ringan">
-                                    <div class="d-flex align-items-center">
-                                        <div class="rounded-circle d-flex align-items-center justify-content-center mr-3" style="width: 38px; height: 38px; background: #ecfdf5; color: #10b981;">
-                                            <i class="fas fa-shield-alt"></i>
-                                        </div>
-                                        <div>
-                                            <div class="font-weight-bold text-dark">Pelanggaran Ringan</div>
-                                            <div class="text-xs text-muted">Contoh: Pakaian, ketertiban umum</div>
-                                        </div>
-                                    </div>
-                                    <span class="badge badge-success px-2 py-1 text-xs">Ringan</span>
-                                </div>
-                            </label>
-                        </div>
-
-                        <!-- Sedang -->
-                        <div class="col-md-4 mb-2 mb-md-0">
-                            <label class="severity-option">
-                                <input type="radio" name="severity" value="Sedang" {{ old('severity') === 'Sedang' ? 'checked' : '' }} required>
-                                <div class="severity-box sev-sedang">
-                                    <div class="d-flex align-items-center">
-                                        <div class="rounded-circle d-flex align-items-center justify-content-center mr-3" style="width: 38px; height: 38px; background: #fffbeb; color: #f59e0b;">
-                                            <i class="fas fa-exclamation-circle"></i>
-                                        </div>
-                                        <div>
-                                            <div class="font-weight-bold text-dark">Pelanggaran Sedang</div>
-                                            <div class="text-xs text-muted">Contoh: Etika, keributan kelas</div>
-                                        </div>
-                                    </div>
-                                    <span class="badge badge-warning text-dark px-2 py-1 text-xs">Sedang</span>
-                                </div>
-                            </label>
-                        </div>
-
-                        <!-- Berat -->
-                        <div class="col-md-4">
-                            <label class="severity-option">
-                                <input type="radio" name="severity" value="Berat" {{ old('severity') === 'Berat' ? 'checked' : '' }} required>
-                                <div class="severity-box sev-berat">
-                                    <div class="d-flex align-items-center">
-                                        <div class="rounded-circle d-flex align-items-center justify-content-center mr-3" style="width: 38px; height: 38px; background: #fef2f2; color: #ef4444;">
-                                            <i class="fas fa-exclamation-triangle"></i>
-                                        </div>
-                                        <div>
-                                            <div class="font-weight-bold text-dark">Pelanggaran Berat</div>
-                                            <div class="text-xs text-muted">Contoh: Kecurangan akademik, kekerasan</div>
-                                        </div>
-                                    </div>
-                                    <span class="badge badge-danger px-2 py-1 text-xs">Berat</span>
-                                </div>
-                            </label>
-                        </div>
-                    </div>
-                </div>
             </div>
 
             <!-- ==========================================
@@ -601,6 +536,7 @@
                     <h6 class="font-weight-bold text-dark mb-0" style="font-size: 1.05rem;">Kronologi Kejadian & Unggah Bukti</h6>
                 </div>
 
+                <!-- Info Box: Penentuan Kategori Otomatis -->
                 <!-- Deskripsi Kronologi -->
                 <div class="form-group mb-4">
                     <label class="font-weight-bold text-dark small mb-2">Deskripsi Lengkap Kronologi Kejadian <span class="text-danger">*</span></label>
@@ -627,7 +563,7 @@
                             Klik di sini untuk memilih 1–4 berkas bukti
                         </h6>
                         <p class="text-muted small mb-2" id="fileSubDisplay">
-                            Format: <strong>PDF, JPG, PNG, MP4, MOV, M4V, WEBM, atau 3GP</strong> · Dokumen/foto maks. 10 MB, video maks. 50 MB
+                            Format: <strong>PDF, JPG, PNG, MP4, MOV, M4V, WEBM, atau 3GP</strong> · Foto maks. 10 MB, video maks. 15 MB
                         </p>
                         <div id="selectedEvidenceFiles" class="d-flex flex-column align-items-center w-100 mb-2"></div>
                         <div class="d-flex justify-content-center flex-wrap">
@@ -786,7 +722,7 @@
                     addFileButton.style.display = selectedFiles.length > 0 && selectedFiles.length < 4 ? 'inline-block' : 'none';
                     fileSubDisplay.innerHTML = selectedFiles.length
                         ? 'Total ukuran: <strong>' + (selectedFiles.reduce((sum, file) => sum + file.size, 0) / (1024 * 1024)).toFixed(2) + ' MB</strong>'
-                        : 'Format: <strong>PDF, JPG, PNG, MP4, MOV, M4V, WEBM, atau 3GP</strong> · Dokumen/foto maks. 10 MB, video maks. 50 MB';
+                        : 'Format: <strong>PDF, JPG, PNG, MP4, MOV, M4V, WEBM, atau 3GP</strong> · Foto maks. 10 MB, video maks. 15 MB';
                     selectedFiles.forEach((file, index) => {
                         const row = document.createElement('div');
                         row.className = 'd-flex align-items-center justify-content-between bg-white border rounded px-2 py-1 mb-1';
@@ -869,13 +805,13 @@
                         const invalidFile = optimizedFiles.find((file) => {
                             const extension = file.name.split('.').pop().toLowerCase();
                             const isVideo = ['mp4', 'mov', 'm4v', 'webm', '3gp'].includes(extension);
-                            return !allowedExtensions.includes(extension) || file.size > (isVideo ? 50 : 10) * 1024 * 1024;
+                            return !allowedExtensions.includes(extension) || file.size > (isVideo ? 15 : 10) * 1024 * 1024;
                         });
                         if (invalidFile) {
                             const extension = invalidFile.name.split('.').pop().toLowerCase();
                             const isVideo = ['mp4', 'mov', 'm4v', 'webm', '3gp'].includes(extension);
                             alert(isVideo
-                                ? 'Format video harus MP4, MOV, M4V, WEBM, atau 3GP dan ukuran maksimal 50 MB.'
+                                ? 'Format video harus MP4, MOV, M4V, WEBM, atau 3GP dan ukuran maksimal 15 MB.'
                                 : 'Dokumen atau foto harus PDF, JPG, atau PNG dan ukuran maksimal 10 MB.');
                             renderSelectedFiles();
                             return;

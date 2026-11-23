@@ -74,4 +74,7 @@ Route::middleware('auth')->group(function () {
     Route::post('/laporan/{id}/setujui', [ReportController::class, 'approveAndForward'])->name('reports.approve');
     Route::post('/laporan/{id}/tolak', [ReportController::class, 'reject'])->name('reports.reject');
 
+    // Kajur Action (Pemeriksaan & Tindak Lanjut Penanganan)
+    Route::post('/laporan/{id}/tindaklanjut', [ReportController::class, 'handleByKajur'])->name('reports.kajur.handle');
+
 });

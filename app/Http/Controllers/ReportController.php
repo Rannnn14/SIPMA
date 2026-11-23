@@ -12,6 +12,7 @@ use App\Models\ReportEvidence;
 use App\Models\Faculty;
 use App\Models\AcademicYear;
 use App\Models\User;
+use App\Models\ViolationKeyword;
 use Illuminate\Filesystem\FilesystemAdapter;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\Rule;
@@ -156,6 +157,37 @@ class ReportController extends Controller
 
     public static array $severities = ['Ringan', 'Sedang', 'Berat'];
 
+    /**
+     * Analisis otomatis kronologi kejadian untuk menentukan tingkat pelanggaran:
+     * Menggunakan kamus dinamis adaptif (Self-Learning Vocabulary) berbasis database & buku pedoman.
+     */
+    public static function determineSeverityFromChronology(?string $chronology): string
+    {
+        if (empty($chronology)) {
+            return 'Ringan';
+        }
+
+        $text = mb_strtolower($chronology, 'UTF-8');
+        $grouped = ViolationKeyword::getKeywordsGrouped();
+
+        // 1. Indikator Pelanggaran Berat (Prioritas Tertinggi)
+        foreach ($grouped['Berat'] as $keyword) {
+            if (str_contains($text, $keyword)) {
+                return 'Berat';
+            }
+        }
+
+        // 2. Indikator Pelanggaran Sedang (Prioritas Menengah)
+        foreach ($grouped['Sedang'] as $keyword) {
+            if (str_contains($text, $keyword)) {
+                return 'Sedang';
+            }
+        }
+
+        // 3. Jika tidak terdeteksi indikator Berat atau Sedang -> Otomatis Ringan
+        return 'Ringan';
+    }
+
     public static function facultyDepartmentMap(): array
     {
         static $map;
@@ -230,8 +262,7 @@ class ReportController extends Controller
             return redirect()->route('reports.inbox');
         }
 
-        $selectedAcademicYear = session('selected_academic_year_' . $user->id, AcademicYear::getActiveYear());
-        $selectedAcademicYear = $this->normalizeAcademicPeriod($selectedAcademicYear);
+        $selectedAcademicYear = $this->normalizeAcademicPeriod(session('selected_academic_year_' . $user->id, AcademicYear::getActiveYear()));
 
         $query = ViolationReport::query()
             ->with(['student', 'reporter', 'verifier', 'handler'])
@@ -318,28 +349,34 @@ class ReportController extends Controller
             return redirect()->route('mahasiswa.dashboard');
         }
 
-        $selectedAcademicYear = session('selected_academic_year_' . $user->id, AcademicYear::getActiveYear());
+        $selectedAcademicYear = $this->normalizeAcademicPeriod(session('selected_academic_year_' . $user->id, AcademicYear::getActiveYear()));
 
         $query = ViolationReport::query()
-            ->with(['student', 'reporter', 'verifier', 'handler'])
-            ->whereIn('status', ['pending', 'dilaporkan']);
-
-        if ($selectedAcademicYear !== 'all') {
-            $query->where('academic_year', $selectedAcademicYear);
-        }
+            ->with(['student', 'reporter', 'verifier', 'handler']);
 
         if ($user->isKajur()) {
             $dept = $user->department;
             $query->where(function ($q) use ($dept) {
                 $q->where('target_department', $dept)
                   ->orWhere('reported_department', $dept);
-            });
+            })->where('status', 'dikonfirmasi');
+
+            // Tandai notifikasi sebagai dibaca saat membuka inbox laporan masuk
+            $yearKey = str_replace('/', '-', $selectedAcademicYear);
+            session(['kajur_last_viewed_reports_' . $user->id . '_' . $yearKey => now()->timestamp]);
         } elseif ($user->isWadek3() || $user->isDekan()) {
             $allowedDepts = array_keys(array_filter(self::departmentFacultyMap(), fn($f) => $f === $user->faculty));
             $query->where(function ($q) use ($allowedDepts) {
                 $q->whereIn('target_department', $allowedDepts)
                   ->orWhereIn('reported_department', $allowedDepts);
-            });
+            })->whereIn('status', ['pending', 'dilaporkan']);
+        } else {
+            $query->whereIn('status', ['pending', 'dilaporkan']);
+        }
+
+        if ($selectedAcademicYear !== 'all') {
+            [$year, $term] = $this->splitAcademicPeriod($selectedAcademicYear);
+            $query->where('academic_year', $year)->where('semester', $term);
         }
 
         if ($request->filled('department')) {
@@ -369,7 +406,7 @@ class ReportController extends Controller
     }
 
     /**
-     * Riwayat Laporan: Hanya menampilkan laporan yang sudah terverifikasi
+     * Riwayat Laporan: Menampilkan riwayat laporan yang sudah diproses / selesai ditangani
      */
     public function history(Request $request)
     {
@@ -379,20 +416,14 @@ class ReportController extends Controller
             return redirect()->route('mahasiswa.dashboard');
         }
 
-        $selectedAcademicYear = session('selected_academic_year_' . $user->id, AcademicYear::getActiveYear());
-
-        // Kajur sudah membuka halaman Data Laporan, tandai notifikasi sebagai dibaca.
-        if ($user->isKajur()) {
-            $yearKey = str_replace('/', '-', $selectedAcademicYear);
-            session(['kajur_last_viewed_reports_' . $user->id . '_' . $yearKey => now()->timestamp]);
-        }
+        $selectedAcademicYear = $this->normalizeAcademicPeriod(session('selected_academic_year_' . $user->id, AcademicYear::getActiveYear()));
 
         $query = ViolationReport::query()
-            ->with(['student', 'reporter', 'verifier', 'handler'])
-            ->whereNotIn('status', ['pending', 'dilaporkan']);
+            ->with(['student', 'reporter', 'verifier', 'handler']);
 
         if ($selectedAcademicYear !== 'all') {
-            $query->where('academic_year', $selectedAcademicYear);
+            [$year, $term] = $this->splitAcademicPeriod($selectedAcademicYear);
+            $query->where('academic_year', $year)->where('semester', $term);
         }
 
         if ($user->isKajur()) {
@@ -400,18 +431,36 @@ class ReportController extends Controller
             $query->where(function ($q) use ($dept) {
                 $q->where('target_department', $dept)
                   ->orWhere('reported_department', $dept);
-            })->where('status', '!=', 'ditolak');
+            });
+
+            // Untuk Kajur: Riwayat default menampilkan laporan yang sudah selesai ditangani oleh Kajur
+            if ($request->filled('status')) {
+                if ($request->status !== 'all') {
+                    $query->where('status', $request->status);
+                } else {
+                    $query->whereIn('status', ['dikonfirmasi', 'selesai']);
+                }
+            } else {
+                $query->where('status', 'selesai');
+            }
         } elseif ($user->isWadek3() || $user->isDekan()) {
             $allowedDepts = array_keys(array_filter(self::departmentFacultyMap(), fn($f) => $f === $user->faculty));
             $query->where(function ($q) use ($allowedDepts) {
                 $q->whereIn('target_department', $allowedDepts)
                   ->orWhereIn('reported_department', $allowedDepts);
-            });
+            })->whereNotIn('status', ['pending', 'dilaporkan']);
+
+            if ($request->filled('status')) {
+                $query->where('status', $request->status);
+            }
+        } else {
+            $query->whereNotIn('status', ['pending', 'dilaporkan']);
+
+            if ($request->filled('status')) {
+                $query->where('status', $request->status);
+            }
         }
 
-        if ($request->filled('status')) {
-            $query->where('status', $request->status);
-        }
         if ($request->filled('department')) {
             $query->where(function ($q) use ($request) {
                 $q->where('target_department', $request->department)
@@ -490,10 +539,10 @@ class ReportController extends Controller
             'incident_date'        => 'required|date',
             'incident_time'        => 'required',
             'incident_location'    => 'required|string|max:255',
-            'severity'             => 'required|string|in:Ringan,Sedang,Berat',
+            'severity'             => 'nullable|string|in:Ringan,Sedang,Berat',
             'chronology'           => 'required|string',
             'evidence'             => 'required|array|min:1|max:4',
-            // Dokumen/foto dibatasi 10 MB; video dibatasi 50 MB.
+            // Dokumen/foto dibatasi 10 MB; video/audio/media lainnya dibatasi 15 MB.
             'evidence.*'           => [
                 'required',
                 'file',
@@ -505,11 +554,11 @@ class ReportController extends Controller
 
                     $extension = strtolower($file->getClientOriginalExtension());
                     $isVideo = in_array($extension, ['mp4', 'mov', 'm4v', 'webm', '3gp'], true);
-                    $maxKilobytes = $isVideo ? 51200 : 10240;
+                    $maxKilobytes = $isVideo ? 15360 : 10240;
 
                     if ($file->getSize() > $maxKilobytes * 1024) {
                         $fail($isVideo
-                            ? 'Ukuran video maksimal 50 MB.'
+                            ? 'Ukuran video maksimal 15 MB.'
                             : 'Ukuran dokumen atau foto maksimal 10 MB.');
                     }
                 },
@@ -526,7 +575,6 @@ class ReportController extends Controller
             'incident_date.required'       => 'Tanggal kejadian wajib diisi.',
             'incident_time.required'       => 'Waktu / jam kejadian wajib diisi.',
             'incident_location.required'   => 'Lokasi kejadian wajib diisi.',
-            'severity.required'            => 'Kategori tingkat pelanggaran wajib dipilih.',
             'chronology.required'          => 'Uraian kronologi kejadian wajib diisi.',
             'evidence.required'            => 'Berkas bukti pendukung wajib diunggah.',
             'evidence.max'                 => 'Maksimal 4 berkas bukti yang dapat diunggah.',
@@ -557,12 +605,17 @@ class ReportController extends Controller
         $evidencePath = $storedEvidence[0] ?? null;
 
         $academicYear = \App\Models\AcademicYear::getActiveYear();
-        preg_match('/^(\d{4})\/(\d{4})$/', $academicYear, $yearParts);
+        preg_match('/^(\d{4})\/(\d{4})/', $academicYear, $yearParts);
         $yearCode = isset($yearParts[1], $yearParts[2])
             ? substr($yearParts[1], -2) . substr($yearParts[2], -2)
             : preg_replace('/\D/', '', $academicYear);
-        $nextNumber = ViolationReport::where('academic_year', $academicYear)->count() + 1;
+        $yearOnly = preg_replace('/\s+(Gasal|Genap)$/u', '', $academicYear);
+        $termName = preg_match('/\b(Genap)$/u', $academicYear) ? 'Genap' : 'Gasal';
+        $nextNumber = ViolationReport::where('academic_year', $yearOnly)->where('semester', $termName)->count() + 1;
         $reportNumber = 'REP-' . $yearCode . '-' . str_pad($nextNumber, 3, '0', STR_PAD_LEFT);
+
+        // Tingkat pelanggaran dianalisis & diklasifikasikan secara otomatis oleh sistem dari uraian kronologi
+        $calculatedSeverity = self::determineSeverityFromChronology($request->chronology);
 
         $report = ViolationReport::create([
             'report_number'     => $reportNumber,
@@ -573,14 +626,14 @@ class ReportController extends Controller
             'reported_department' => $request->reported_department,
             'target_department' => $request->reported_department,
             'reporter_id'       => Auth::id(),
-            'severity'          => $request->severity,
+            'severity'          => $calculatedSeverity,
             'incident_date'     => $request->incident_date,
             'incident_time'     => $request->incident_time,
             'incident_location' => $request->incident_location,
             'chronology'        => $request->chronology,
             'status'            => 'pending',
-            'academic_year'     => preg_replace('/\\s+(Gasal|Genap)$/u', '', $academicYear),
-            'semester'          => preg_match('/\\b(Genap)$/u', $academicYear) ? 'Genap' : 'Gasal',
+            'academic_year'     => $yearOnly,
+            'semester'          => $termName,
             'reported_semester' => $request->reported_semester, // Semester berupa angka
             'evidence_path'     => $evidencePath,
             'evidence_name'     => $evidenceName,
@@ -756,6 +809,9 @@ class ReportController extends Controller
             'student_id' => $matchedStudent?->id ?? $report->student_id,
         ]);
 
+        // Pembelajaran mandiri sistem: menyerap kata-kata baru dari kronologi yang divalidasi Kemahasiswaan
+        ViolationKeyword::learnFromText($report->chronology, $report->severity, 'admin_confirmed');
+
         return back()->with('success', 'Data pelanggar berhasil divalidasi dan diperbarui oleh Kemahasiswaan.');
     }
 
@@ -789,6 +845,9 @@ class ReportController extends Controller
             'kajur_notes' => null,
         ]);
 
+        // Pembelajaran mandiri sistem: menyerap kata-kata baru dari laporan yang diverifikasi
+        ViolationKeyword::learnFromText($report->chronology, $report->severity, 'verified_report');
+
         return back()->with('success', 'Laporan berhasil diverifikasi. Status: Terverifikasi.');
     }
 
@@ -820,6 +879,45 @@ class ReportController extends Controller
         ]);
 
         return back()->with('success', 'Laporan telah DITOLAK. Pelapor dapat membaca alasan penolakan pada status laporan.');
+    }
+
+    // Kajur Action: Pemeriksaan, Pencatatan & Penyelesaian Penanganan Laporan
+    public function handleByKajur(Request $request, int $id)
+    {
+        /** @var User $user */
+        $user = Auth::user();
+        if (!$user->isKajur()) {
+            abort(403, 'Hanya Ketua Jurusan yang dapat melakukan penanganan dan pemeriksaan laporan ini.');
+        }
+
+        $report = ViolationReport::findOrFail($id);
+
+        if ($report->target_department !== $user->department && $report->reported_department !== $user->department) {
+            abort(403, 'Laporan ini tidak ditujukan untuk jurusan Anda.');
+        }
+
+        $request->validate([
+            'kajur_notes'   => 'required|string|min:5',
+            'sanction_type' => 'required|string|max:150',
+        ], [
+            'kajur_notes.required'   => 'Catatan hasil penanganan/pemeriksaan wajib diisi oleh Ketua Jurusan.',
+            'kajur_notes.min'        => 'Catatan hasil penanganan minimal 5 karakter.',
+            'sanction_type.required' => 'Bentuk tindakan / sanksi penanganan wajib diisi.',
+        ]);
+
+        $report->update([
+            'status'        => 'selesai',
+            'handled_by'    => $user->id,
+            'handled_at'    => now(),
+            'completed_at'  => now(),
+            'kajur_notes'   => trim($request->kajur_notes),
+            'sanction_type' => trim($request->sanction_type),
+        ]);
+
+        // Pembelajaran mandiri sistem dari catatan/hasil penanganan
+        ViolationKeyword::learnFromText($report->chronology . ' ' . $request->kajur_notes, $report->severity, 'kajur_handled');
+
+        return redirect()->route('reports.history')->with('success', 'Pemeriksaan laporan berhasil diselesaikan. Catatan telah disimpan dan laporan resmi masuk ke Riwayat Laporan.');
     }
 
     // Export Excel: one worksheet per academic year and semester

@@ -81,12 +81,10 @@
 
                 <!-- Status Badge di Samping Banner -->
                 <div>
-                    @if(!in_array($report->status, ['pending', 'dilaporkan']))
-                        <span class="report-status-badge {{ $report->status_badge_class }} shadow-sm">
-                            <span class="report-status-icon"><i class="fas {{ $report->status === 'ditolak' ? 'fa-times' : 'fa-check' }}"></i></span>
-                            {{ $report->status_label }}
-                        </span>
-                    @endif
+                    <span class="report-status-badge {{ $report->status_badge_class }} shadow-sm">
+                        <span class="report-status-icon"><i class="fas {{ $report->status_icon }}"></i></span>
+                        {{ $report->status_label }}
+                    </span>
                 </div>
             </div>
         </div>
@@ -279,8 +277,8 @@
             </div>
             @endif
 
-            <!-- Catatan tindak lanjut lama hanya untuk admin; Kajur menerima laporan sebagai informasi. -->
-            @if($report->kajur_notes && !auth()->user()->isKajur())
+            <!-- Catatan tindak lanjut Ketua Jurusan -->
+            @if($report->kajur_notes)
             <div class="card shadow-sm mb-4 border-0" style="border-radius: 16px; border-left: 5px solid #10b981 !important; background: #f0fdf4;">
                 <div class="card-header py-3 px-4 bg-transparent border-bottom">
                     <h6 class="m-0 font-weight-bold text-success"><i class="fas fa-gavel mr-1"></i> Hasil Tindak Lanjut Ketua Jurusan</h6>
@@ -398,16 +396,69 @@
             </div>
             @endif
 
-            <!-- PANEL READ-ONLY KAJUR: Laporan sudah diterima, tidak ada aksi -->
+            <!-- PANEL AKSI KAJUR: Pemeriksaan, Penanganan & Riwayat -->
             @if(auth()->user()->isKajur())
             <div class="card shadow-sm mb-4 border-0" style="border-radius: 16px; border: 1px solid #ccfbf1 !important;">
-                <div class="card-header py-3 px-4 border-bottom" style="background: #f0fdfa;">
-                    <h6 class="m-0 font-weight-bold" style="color: #0f766e;"><i class="fas fa-check-circle mr-1"></i> Laporan Terverifikasi</h6>
+                <div class="card-header py-3 px-4 border-bottom" style="background: linear-gradient(135deg, #f0fdfa 0%, #e6fffa 100%);">
+                    <h6 class="m-0 font-weight-bold" style="color: #0f766e;">
+                        <i class="fas fa-clipboard-check mr-1"></i> Pemeriksaan & Tindak Lanjut Kajur
+                    </h6>
                 </div>
                 <div class="card-body p-4">
-                    <p class="small text-muted mb-0">
-                            Laporan ini berstatus <strong>Terverifikasi</strong>. Tidak ada tindak lanjut yang perlu dilakukan melalui SIPMA.
-                    </p>
+                    @if($report->status === 'selesai' || $report->handled_at)
+                        <div class="alert alert-success border-0 small mb-3" style="background: #ecfdf5; color: #065f46; border-radius: 10px;">
+                            <i class="fas fa-check-circle mr-1 text-success"></i> Laporan ini <strong>telah selesai diperiksa & ditangani</strong> serta tersimpan di <strong>Riwayat Laporan</strong>.
+                        </div>
+
+                        <div class="mb-2">
+                            <label class="text-muted small font-weight-bold mb-0">Bentuk Sanksi / Tindakan:</label>
+                            <div class="font-weight-bold text-dark" style="font-size: 0.95rem;">{{ $report->sanction_type ?? 'Pembinaan' }}</div>
+                        </div>
+
+                        <div class="mb-3">
+                            <label class="text-muted small font-weight-bold mb-0">Catatan Penanganan:</label>
+                            <div class="p-2.5 rounded bg-white border small text-dark mt-1" style="line-height: 1.5;">
+                                {{ $report->kajur_notes }}
+                            </div>
+                        </div>
+
+                        <button type="button" class="btn btn-sm btn-outline-secondary btn-block font-weight-bold py-2" data-toggle="modal" data-target="#modalEditKajurNotes" style="border-radius: 8px;">
+                            <i class="fas fa-edit mr-1"></i> Perbarui Catatan Penanganan
+                        </button>
+                    @else
+                        <div class="alert alert-info border-0 small mb-3" style="background: #f0fdfa; color: #0f766e; border-radius: 8px;">
+                            <i class="fas fa-info-circle mr-1"></i> Laporan telah diverifikasi oleh Kemahasiswaan. Lakukan pemeriksaan terhadap mahasiswa/kejadian, tentukan tindakan/sanksi, dan <strong>wajib berikan catatan penanganan</strong> sebelum menyimpannya ke riwayat.
+                        </div>
+
+                        <form action="{{ route('reports.kajur.handle', $report->id) }}" method="POST">
+                            @csrf
+                            <div class="form-group mb-3">
+                                <label class="small font-weight-bold text-dark mb-1">
+                                    Bentuk Tindakan / Rekomendasi Sanksi <span class="text-danger">*</span>
+                                </label>
+                                <input type="text" name="sanction_type" value="{{ old('sanction_type') }}" required 
+                                    class="form-control form-control-sm" style="border-radius: 8px; height: 38px;" 
+                                    placeholder="Tuliskan bentuk tindakan atau sanksi yang diberikan...">
+                            </div>
+
+                            <div class="form-group mb-3">
+                                <label class="small font-weight-bold text-dark mb-1">
+                                    Catatan Hasil Penanganan / Pemeriksaan <span class="text-danger">* (Wajib Diisi)</span>
+                                </label>
+                                <textarea name="kajur_notes" rows="4" required class="form-control form-control-sm" 
+                                    style="border-radius: 8px; font-size: 0.88rem; line-height: 1.5;"
+                                    placeholder="Tuliskan kronologi pemeriksaan, hasil pemanggilan mahasiswa, atau tindak lanjut jurusan..."></textarea>
+                                <small class="text-muted mt-1 d-block" style="font-size: 0.78rem;">
+                                
+                            </div>
+
+                            <button type="submit" class="btn btn-block font-weight-bold text-white shadow-sm py-2"
+                                style="background: linear-gradient(135deg, #0f766e 0%, #0d9488 100%); border-radius: 10px; font-size: 0.92rem;"
+                                onclick="return confirm('Simpan hasil penanganan ini dan pindahkan laporan ke Riwayat Laporan?')">
+                                <i class="fas fa-save mr-1"></i> Simpan
+                            </button>
+                        </form>
+                    @endif
                 </div>
             </div>
             @endif
@@ -539,6 +590,40 @@
                     </button>
                 </div>
             </form>
+        </div>
+    </div>
+    @endif
+    <!-- Modal Edit Catatan Penanganan (Khusus Kajur) -->
+    @if(auth()->user()->isKajur() && ($report->status === 'selesai' || $report->handled_at))
+    <div class="modal fade" id="modalEditKajurNotes" tabindex="-1" role="dialog" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered" role="document">
+            <div class="modal-content border-0 shadow-lg" style="border-radius: 16px; overflow: hidden;">
+                <form action="{{ route('reports.kajur.handle', $report->id) }}" method="POST">
+                    @csrf
+                    <div class="modal-header text-white" style="background: linear-gradient(135deg, #134e4a 0%, #0d9488 100%);">
+                        <h6 class="modal-title font-weight-bold">
+                            <i class="fas fa-edit mr-1"></i> Perbarui Catatan Penanganan Kajur
+                        </h6>
+                        <button type="button" class="close text-white" data-dismiss="modal" aria-label="Close">
+                            <span aria-hidden="true">&times;</span>
+                        </button>
+                    </div>
+                    <div class="modal-body p-4">
+                        <div class="form-group mb-3">
+                            <label class="small font-weight-bold text-dark mb-1">Bentuk Tindakan / Rekomendasi Sanksi <span class="text-danger">*</span></label>
+                            <input type="text" name="sanction_type" value="{{ old('sanction_type', $report->sanction_type) }}" required class="form-control" style="border-radius: 8px;">
+                        </div>
+                        <div class="form-group mb-3">
+                            <label class="small font-weight-bold text-dark mb-1">Catatan Hasil Penanganan <span class="text-danger">* (Wajib Diisi)</span></label>
+                            <textarea name="kajur_notes" rows="4" required class="form-control" style="border-radius: 8px;">{{ old('kajur_notes', $report->kajur_notes) }}</textarea>
+                        </div>
+                    </div>
+                    <div class="modal-footer bg-light px-4 py-3">
+                        <button type="button" class="btn btn-secondary btn-sm px-3" data-dismiss="modal" style="border-radius: 8px;">Batal</button>
+                        <button type="submit" class="btn text-white btn-sm px-4 font-weight-bold" style="background: #0d9488; border-radius: 8px;">Simpan Perubahan</button>
+                    </div>
+                </form>
+            </div>
         </div>
     </div>
     @endif

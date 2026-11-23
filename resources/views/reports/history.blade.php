@@ -1,5 +1,5 @@
 <x-layout>
-    <x-slot:title>{{ auth()->user()->isKajur() ? 'Data Laporan' : 'Riwayat Hasil Verifikasi' }} | SIPMA</x-slot:title>
+    <x-slot:title>Riwayat Laporan | SIPMA</x-slot:title>
 
     <style>
         .filter-card {
@@ -84,9 +84,9 @@
                 </div>
                 <div>
                     <h5 class="m-0 font-weight-bold text-white" style="font-size: 1.25rem; letter-spacing: -0.2px;">
-                        {{ auth()->user()->isKajur() ? 'Data Laporan' : 'Riwayat Hasil Verifikasi' }}
+                        {{ auth()->user()->isKajur() ? 'Riwayat Laporan Jurusan ' . (auth()->user()->department ?? '') : 'Riwayat Hasil Verifikasi Laporan' }}
                     </h5>
-                    <small class="text-white-50">{{ auth()->user()->isKajur() ? 'Daftar laporan yang telah diverifikasi oleh Kemahasiswaan untuk jurusan Anda.' : 'Daftar seluruh laporan pelanggaran mahasiswa yang telah melalui proses verifikasi.' }} Periode: {{ $selectedAcademicYear === 'all' ? 'Semua TA' : 'T.A. ' . $selectedAcademicYear }}</small>
+                    <small class="text-white-50">{{ auth()->user()->isKajur() ? 'Daftar seluruh laporan pelanggaran mahasiswa yang telah selesai diperiksa dan ditangani oleh Ketua Jurusan.' : 'Daftar seluruh laporan pelanggaran mahasiswa yang telah melalui proses verifikasi.' }} Periode: {{ $selectedAcademicYear === 'all' ? 'Semua TA' : 'T.A. ' . $selectedAcademicYear }}</small>
                 </div>
             </div>
         </div>
@@ -226,7 +226,7 @@
                         <!-- Status Hasil Verifikasi -->
                         <td class="text-center">
                             <span class="report-status-badge {{ $report->status_badge_class }}">
-                                <span class="report-status-icon"><i class="fas {{ $report->status === 'ditolak' ? 'fa-times' : 'fa-check' }}"></i></span>
+                                <span class="report-status-icon"><i class="fas {{ $report->status_icon }}"></i></span>
                                 {{ $report->status_label }}
                             </span>
                         </td>

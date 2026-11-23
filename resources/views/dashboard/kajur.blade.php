@@ -145,10 +145,10 @@
                         <div class="d-flex align-items-center mb-1">
                             <span class="rounded-circle font-weight-bold d-inline-flex align-items-center justify-content-center mr-2 flex-shrink-0"
                                   style="width: 26px; height: 26px; background: #fff; color: #0d9488; font-size: 0.78rem;">3</span>
-                            <span class="font-weight-bold small text-white">Laporan ke Kajur</span>
+                            <span class="font-weight-bold small text-white">Pemeriksaan &amp; Penanganan</span>
                         </div>
                         <p class="mb-0 text-white-50" style="font-size: 0.78rem; line-height: 1.45;">
-                            Laporan yang telah diverifikasi Kemahasiswaan tersedia di sini sebagai informasi untuk jurusan.
+                            Kajur memeriksa laporan masuk, memberikan catatan penanganan &amp; sanksi, lalu menyimpannya ke Riwayat Laporan.
                         </p>
                     </div>
                 </div>
@@ -165,33 +165,71 @@
             </div>
             <div>
                 <h6 class="font-weight-bold mb-0 text-dark">Ada {{ $newReportsCount }} laporan baru masuk ke Jurusan Anda!</h6>
-                <small class="text-muted">Laporan terverifikasi dari Kemahasiswaan yang belum Anda buka.</small>
+                <small class="text-muted">Laporan terverifikasi dari Kemahasiswaan yang perlu dilakukan pemeriksaan dan tindak lanjut.</small>
             </div>
         </div>
-        <a href="{{ route('reports.history', ['academic_year' => $selectedAcademicYear]) }}" class="btn btn-sm font-weight-bold px-3 py-2 text-dark shadow-sm" style="background: #fde68a; border-radius: 8px;">
-            Buka Data Laporan <i class="fas fa-arrow-right ml-1"></i>
+        <a href="{{ route('reports.inbox', ['academic_year' => $selectedAcademicYear]) }}" class="btn btn-sm font-weight-bold px-3 py-2 text-dark shadow-sm" style="background: #fde68a; border-radius: 8px;">
+            Buka Inbox Laporan <i class="fas fa-arrow-right ml-1"></i>
         </a>
     </div>
     @endif
 
-    {{-- ── Stat Card: HANYA Total Laporan ── --}}
+    {{-- ── 3 Stat Cards: Total, Menunggu Penanganan, & Selesai (Riwayat) ── --}}
     <div class="row mb-4">
-        <div class="col-12">
-            <div class="card border-0 shadow-sm text-white" style="border-radius:16px;background:linear-gradient(110deg,#0f766e 0%,#0d9488 58%,#14b8a6 100%);">
-                <div class="card-body d-flex flex-column flex-sm-row align-items-start align-items-sm-center justify-content-between px-4 py-3" style="min-height:142px;gap:10px;">
-                    <div class="d-flex align-items-center">
-                        <div class="rounded-circle d-flex align-items-center justify-content-center mr-3 flex-shrink-0" style="width:48px;height:48px;background:rgba(255,255,255,.17);">
-                            <i class="fas fa-folder-open" style="font-size:1.2rem;"></i>
-                        </div>
-                        <div>
-                            <div class="text-white-50 text-uppercase font-weight-bold mb-1" style="font-size:.76rem;letter-spacing:.55px;">Total Laporan Jurusan</div>
-                            <div class="font-weight-bold" style="font-size:2.35rem;line-height:1.05;">{{ $totalKajurReports }}</div>
-                            <small class="text-white-50">{{ $selectedAcademicYear === 'all' ? 'Seluruh Periode' : 'T.A. ' . $selectedAcademicYear }}</small>
+        {{-- Total Laporan Jurusan --}}
+        <div class="col-md-4 mb-3 mb-md-0">
+            <div class="card border-0 shadow-sm h-100" style="border-radius:16px;background:#fff;border-left:5px solid #0d9488 !important;">
+                <div class="card-body d-flex flex-column justify-content-between p-4">
+                    <div class="d-flex align-items-center justify-content-between mb-2">
+                        <div class="text-uppercase font-weight-bold small text-muted" style="letter-spacing:.5px;">Total Kasus Jurusan</div>
+                        <div class="rounded-circle d-flex align-items-center justify-content-center" style="width:38px;height:38px;background:#f0fdfa;color:#0d9488;">
+                            <i class="fas fa-folder-open"></i>
                         </div>
                     </div>
-                    <span class="badge px-3 py-2" style="background:rgba(255,255,255,.16);color:#fff;border:1px solid rgba(255,255,255,.25);border-radius:20px;font-size:.72rem;letter-spacing:.35px;">{{ strtoupper($myDept) }}</span>
+                    <div>
+                        <div class="font-weight-bold text-dark" style="font-size:2.2rem;line-height:1.1;">{{ $totalKajurReports }}</div>
+                        <small class="text-muted">{{ $selectedAcademicYear === 'all' ? 'Semua Periode' : 'T.A. ' . $selectedAcademicYear }}</small>
+                    </div>
                 </div>
             </div>
+        </div>
+
+        {{-- Menunggu Pemeriksaan Kajur --}}
+        <div class="col-md-4 mb-3 mb-md-0">
+            <a href="{{ route('reports.inbox') }}" class="text-decoration-none">
+                <div class="card border-0 shadow-sm h-100" style="border-radius:16px;background:#fff;border-left:5px solid #f59e0b !important;">
+                    <div class="card-body d-flex flex-column justify-content-between p-4">
+                        <div class="d-flex align-items-center justify-content-between mb-2">
+                            <div class="text-uppercase font-weight-bold small text-muted" style="letter-spacing:.5px;">Menunggu Pemeriksaan</div>
+                            <div class="rounded-circle d-flex align-items-center justify-content-center" style="width:38px;height:38px;background:#fef3c7;color:#b45309;">
+                                <i class="fas fa-inbox"></i>
+                            </div>
+                        </div>
+                        <div>
+                            <div class="font-weight-bold text-dark" style="font-size:2.2rem;line-height:1.1;">{{ $pendingKajurCount }}</div>
+                        </div>
+                    </div>
+                </div>
+            </a>
+        </div>
+
+        {{-- Selesai Ditangani (Riwayat) --}}
+        <div class="col-md-4">
+            <a href="{{ route('reports.history') }}" class="text-decoration-none">
+                <div class="card border-0 shadow-sm h-100" style="border-radius:16px;background:#fff;border-left:5px solid #10b981 !important;">
+                    <div class="card-body d-flex flex-column justify-content-between p-4">
+                        <div class="d-flex align-items-center justify-content-between mb-2">
+                            <div class="text-uppercase font-weight-bold small text-muted" style="letter-spacing:.5px;">Selesai Ditangani</div>
+                            <div class="rounded-circle d-flex align-items-center justify-content-center" style="width:38px;height:38px;background:#ecfdf5;color:#059669;">
+                                <i class="fas fa-history"></i>
+                            </div>
+                        </div>
+                        <div>
+                            <div class="font-weight-bold text-dark" style="font-size:2.2rem;line-height:1.1;">{{ $completedKajurCount }}</div>
+                        </div>
+                    </div>
+                </div>
+            </a>
         </div>
     </div>
 
@@ -203,6 +241,11 @@
                     <h6 class="m-0 font-weight-bold" style="color: #0d9488;">
                         <i class="fas fa-chart-bar mr-1"></i> Sebaran Tingkat Pelanggaran — {{ $myDept }}
                     </h6>
+                    <button type="button" class="btn btn-sm btn-light border font-weight-bold px-2.5 py-1"
+                            id="expandKajurChartBtn"
+                            style="font-size: 0.78rem; border-radius: 8px; color: #0d9488;">
+                        <i class="fas fa-expand-alt mr-1"></i> Perbesar
+                    </button>
                 </div>
                 <div class="card-body">
                     <div style="position: relative; height: 240px;">
@@ -243,20 +286,25 @@
                             </div>
                         </div>
                         <div class="d-flex flex-column mt-2" style="gap: 10px;">
-                            <a href="{{ route('reports.index') }}"
+                            <a href="{{ route('reports.inbox') }}"
+                               class="btn font-weight-bold text-white px-4 py-2 text-center"
+                               style="background: linear-gradient(135deg, #d97706 0%, #f59e0b 100%); border-radius: 10px; font-size: 0.88rem; box-shadow: 0 4px 10px rgba(217,119,6,0.25);">
+                                <i class="fas fa-inbox mr-1"></i> Inbox Laporan
+                            </a>
+                            <a href="{{ route('reports.history') }}"
                                class="btn font-weight-bold text-white px-4 py-2 text-center"
                                style="background: linear-gradient(135deg, #0f766e 0%, #0d9488 100%); border-radius: 10px; font-size: 0.88rem; box-shadow: 0 4px 10px rgba(15,118,110,0.25);">
-                                <i class="fas fa-list mr-1"></i> Lihat Data Laporan
+                                <i class="fas fa-history mr-1"></i> Riwayat Laporan
                             </a>
                             <a href="{{ route('reports.create') }}"
                                class="btn font-weight-bold text-white px-4 py-2 text-center"
                                style="background: linear-gradient(135deg, #1d4ed8 0%, #3b82f6 100%); border-radius: 10px; font-size: 0.88rem; box-shadow: 0 4px 10px rgba(29,78,216,0.25);">
-                                <i class="fas fa-file-signature mr-1"></i> Buat Laporan Baru
+                                <i class="fas fa-file-signature mr-1"></i> Form Pelaporan
                             </a>
                             <a href="{{ route('reports.export.excel') }}"
                                class="btn font-weight-bold text-white px-4 py-2 text-center mobile-hide-export"
                                style="background: linear-gradient(135deg, #166534 0%, #16a34a 100%); border-radius: 10px; font-size: 0.88rem; box-shadow: 0 4px 10px rgba(22,101,52,0.25);">
-                                <i class="fas fa-file-excel mr-1"></i> Export Excel Laporan
+                                <i class="fas fa-file-excel mr-1"></i> Export Excel
                             </a>
                         </div>
                     </div>
@@ -267,13 +315,18 @@
 
     {{-- ── Tabel 5 Kasus Terbaru ── --}}
     <div class="card shadow mb-4">
-        <div class="card-header py-3 d-flex justify-content-between align-items-center bg-white">
+        <div class="card-header py-3 d-flex flex-column flex-sm-row justify-content-between align-items-sm-center bg-white" style="gap: 10px;">
             <h6 class="m-0 font-weight-bold text-dark">
                 <i class="fas fa-list-alt text-info mr-1"></i> Laporan Terbaru — Jurusan {{ $myDept }}
             </h6>
-            <a href="{{ route('reports.index') }}" class="btn btn-sm btn-outline-info font-weight-bold">
-                Lihat Semua <i class="fas fa-arrow-right ml-1"></i>
-            </a>
+            <div class="d-flex align-items-center" style="gap: 8px;">
+                <a href="{{ route('reports.inbox') }}" class="btn btn-sm btn-outline-warning font-weight-bold px-3" style="border-radius: 8px;">
+                    <i class="fas fa-inbox mr-1"></i> Inbox Laporan
+                </a>
+                <a href="{{ route('reports.history') }}" class="btn btn-sm btn-outline-info font-weight-bold px-3" style="border-radius: 8px;">
+                    <i class="fas fa-history mr-1"></i> Riwayat Laporan
+                </a>
+            </div>
         </div>
         <div class="card-body p-0">
             <div class="table-responsive">
@@ -326,14 +379,27 @@
                                     </span>
                                 </td>
                                 <td class="text-center">
-                                    <span class="report-status-badge report-status-verified">
-                                        <span class="report-status-icon"><i class="fas fa-check"></i></span> Terverifikasi
+                                    <span class="report-status-badge {{ $case->status_badge_class }}">
+                                        <span class="report-status-icon"><i class="fas {{ $case->status_icon }}"></i></span>
+                                        {{ $case->status_label }}
                                     </span>
                                 </td>
                                 <td class="text-center">
-                                    <a href="{{ route('reports.show', ['id' => $case->id, 'return_to' => request()->getRequestUri()]) }}" class="btn btn-sm btn-outline-secondary font-weight-bold px-3 py-1.5" style="border-radius: 8px; font-size: 0.82rem;" title="Lihat Detail">
-                                        Detail
-                                    </a>
+                                    @if($case->status === 'selesai' || $case->handled_at)
+                                        <a href="{{ route('reports.show', ['id' => $case->id, 'return_to' => request()->getRequestUri()]) }}" 
+                                           class="btn btn-sm btn-outline-secondary font-weight-bold px-3 py-1.5 d-inline-flex align-items-center" 
+                                           style="border-radius: 8px; font-size: 0.82rem;" 
+                                           title="Lihat Detail">
+                                            Detail
+                                        </a>
+                                    @else
+                                        <a href="{{ route('reports.show', ['id' => $case->id, 'return_to' => request()->getRequestUri()]) }}" 
+                                           class="btn btn-sm font-weight-bold text-white px-3 py-1.5 shadow-sm d-inline-flex align-items-center" 
+                                           style="background: linear-gradient(135deg, #d97706 0%, #f59e0b 100%); border-radius: 8px; font-size: 0.82rem; border: none; box-shadow: 0 4px 10px rgba(217,119,6,0.25);" 
+                                           title="Periksa Laporan">
+                                            <i class="fas fa-clipboard-check mr-1.5"></i> Periksa
+                                        </a>
+                                    @endif
                                 </td>
                             </tr>
                         @empty
@@ -388,21 +454,27 @@
                 }
             });
 
-            // Klik chart untuk perbesar
+            // Klik chart atau tombol untuk perbesar
             const kajurCanvas = document.getElementById('kajurChart');
+            const expandKajurBtn = document.getElementById('expandKajurChartBtn');
+            const doOpenKajurModal = function () {
+                if (typeof openChartModal === 'function') {
+                    openChartModal(
+                        'Sebaran Tingkat Pelanggaran — {{ $myDept }}',
+                        'bar',
+                        labels,
+                        [{ label: 'Jumlah Laporan', data: dataCounts, backgroundColor: colors, borderRadius: 8 }],
+                        { scales: { y: { beginAtZero: true, ticks: { precision: 0, maxTicksLimit: 6 } } }, plugins: { legend: { display: false } } }
+                    );
+                }
+            };
             if (kajurCanvas) {
                 kajurCanvas.style.cursor = 'pointer';
-                kajurCanvas.addEventListener('click', function () {
-                    if (typeof openChartModal === 'function') {
-                        openChartModal(
-                            'Sebaran Tingkat Pelanggaran — {{ $myDept }}',
-                            'bar',
-                            labels,
-                            [{ label: 'Jumlah Laporan', data: dataCounts, backgroundColor: colors, borderRadius: 8 }],
-                            { scales: { y: { beginAtZero: true, ticks: { precision: 0, maxTicksLimit: 6 } } }, plugins: { legend: { display: false } } }
-                        );
-                    }
-                });
+                kajurCanvas.title = 'Klik untuk memperbesar grafik';
+                kajurCanvas.addEventListener('click', doOpenKajurModal);
+            }
+            if (expandKajurBtn) {
+                expandKajurBtn.addEventListener('click', doOpenKajurModal);
             }
             const key = 'sipma-last-list:' + location.pathname;
             if (new URLSearchParams(location.search).has('restore_position')) {

@@ -1,5 +1,5 @@
 <x-layout>
-    <x-slot:title>Inbox Verifikasi Laporan | SIPMA</x-slot:title>
+    <x-slot:title>Inbox Laporan | SIPMA</x-slot:title>
 
     <style>
         .filter-card {
@@ -84,9 +84,11 @@
                 </div>
                 <div>
                     <h5 class="m-0 font-weight-bold text-white" style="font-size: 1.25rem; letter-spacing: -0.2px;">
-                        Inbox Verifikasi Laporan Pelanggaran
+                        {{ auth()->user()->isKajur() ? 'Inbox Laporan — Jurusan ' . (auth()->user()->department ?? '') : 'Inbox Laporan Pelanggaran' }}
                     </h5>
-                    <small class="text-white-50">Tinjau dan validasi berkas laporan mahasiswa yang baru masuk. Periode: {{ $selectedAcademicYear === 'all' ? 'Semua TA' : 'T.A. ' . $selectedAcademicYear }}</small>
+                    <small class="text-white-50">
+                        {{ auth()->user()->isKajur() ? 'Daftar laporan terverifikasi dari Kemahasiswaan yang perlu dilakukan pemeriksaan dan tindak lanjut oleh Ketua Jurusan.' : 'Tinjau dan validasi berkas laporan mahasiswa yang baru masuk.' }} Periode: {{ $selectedAcademicYear === 'all' ? 'Semua TA' : 'T.A. ' . $selectedAcademicYear }}
+                    </small>
                 </div>
             </div>
         </div>
@@ -151,7 +153,7 @@
                     <i class="fas fa-inbox"></i>
                 </div>
                 <h6 class="m-0 font-weight-bold text-dark" style="font-size: 0.95rem;">
-                    Inbox Verifikasi
+                    Inbox Laporan
                 </h6>
             </div>
             <span class="badge badge-warning px-3 py-1.5 text-dark font-weight-bold" style="background:#fef3c7; color:#b45309; border-radius: 20px; font-size: 0.8rem;">
@@ -221,7 +223,7 @@
                         <!-- Status laporan pada antrean inbox -->
                         <td class="text-center">
                             <span class="report-status-badge {{ $report->status_badge_class }}">
-                                <span class="report-status-icon"><i class="fas fa-clock"></i></span>
+                                <span class="report-status-icon"><i class="fas {{ $report->status_icon }}"></i></span>
                                 {{ $report->status_label }}
                             </span>
                         </td>
@@ -229,9 +231,10 @@
                         <!-- Aksi -->
                         <td class="text-center">
                             <a href="{{ route('reports.show', ['id' => $report->id, 'return_to' => request()->getRequestUri()]) }}" 
-                               class="btn btn-sm font-weight-bold text-white px-3 py-1.5 d-inline-flex align-items-center" 
-                               style="background: linear-gradient(135deg, #0f766e 0%, #0d9488 100%); border-radius: 8px; font-size: 0.82rem;">
-                                <i class="fas fa-check-circle mr-1.5"></i> Verifikasi
+                               class="btn btn-sm font-weight-bold text-white px-3 py-1.5 d-inline-flex align-items-center shadow-sm" 
+                               style="background: linear-gradient(135deg, #d97706 0%, #f59e0b 100%); border-radius: 8px; font-size: 0.82rem; border: none; box-shadow: 0 4px 10px rgba(217,119,6,0.25);" 
+                               title="{{ auth()->user()->isKajur() ? 'Periksa Laporan' : 'Verifikasi Laporan' }}">
+                                <i class="fas {{ auth()->user()->isKajur() ? 'fa-clipboard-check' : 'fa-check-circle' }} mr-1.5"></i> {{ auth()->user()->isKajur() ? 'Periksa' : 'Verifikasi' }}
                             </a>
                         </td>
                     </tr>
@@ -240,8 +243,8 @@
                         <td colspan="7" class="text-center text-muted py-5">
                             <div class="py-3">
                                 <i class="fas fa-inbox fa-3x text-muted mb-2" style="opacity: 0.4;"></i>
-                                <div class="font-weight-bold text-dark">Antrean verifikasi kosong</div>
-                                <small class="text-muted">Semua laporan yang masuk sudah memiliki keputusan.</small>
+                                <div class="font-weight-bold text-dark">{{ auth()->user()->isKajur() ? 'Tidak ada laporan masuk yang perlu diperiksa' : 'Antrean verifikasi kosong' }}</div>
+                                <small class="text-muted">{{ auth()->user()->isKajur() ? 'Semua laporan terverifikasi di jurusan Anda sudah selesai diperiksa dan ditangani.' : 'Semua laporan yang masuk sudah memiliki keputusan.' }}</small>
                             </div>
                         </td>
                     </tr>

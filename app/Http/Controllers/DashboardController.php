@@ -33,6 +33,20 @@ class DashboardController extends Controller
         return $period;
     }
 
+    private function applyAcademicPeriod($query, string $period): void
+    {
+        if ($period === 'all') {
+            return;
+        }
+
+        if (preg_match('/^(\d{4}\/\d{4})\s+(Gasal|Genap)$/u', $this->normalizeAcademicPeriod($period), $matches)) {
+            $query->where('academic_year', $matches[1])->where('semester', $matches[2]);
+            return;
+        }
+
+        $query->where('academic_year', $period);
+    }
+
     private const VERIFIED_REPORT_STATUSES = [
         'dikonfirmasi',
         'diverifikasi_kaprodi',
@@ -98,27 +112,13 @@ class DashboardController extends Controller
      */
     public function kemahasiswaan(Request $request)
     {
-        // 1. Academic Years setup
-        $academicYears = AcademicYear::orderBy('year', 'desc')->get();
-        if ($academicYears->isEmpty()) {
-            AcademicYear::create(['year' => '2026/2027 Gasal', 'is_active' => true]);
-            $academicYears = AcademicYear::orderBy('year', 'desc')->get();
-        }
-
+        // 1. Academic Years setup (otomatis disinkronkan sesuai bulan berjalan)
         $activeAcademicYear = AcademicYear::getActiveYear();
+        $academicYears = AcademicYear::orderByDesc('is_active')->orderBy('year', 'desc')->get();
 
-        // If academic_year is provided in URL, use it; otherwise default to active academic year (2026/2027)
+        // If academic_year is provided in URL, use it; otherwise default to active academic year
         $selectedAcademicYear = $this->selectedAcademicYear($request, $activeAcademicYear);
-
-        // Suggested next academic year for the add-modal
-        $latestYear = $academicYears->first()?->year ?? '2026/2027';
-        if (preg_match('/^(\d{4})\/(\d{4})/', $latestYear, $matches)) {
-            $y1 = (int)$matches[1] + 1;
-            $y2 = (int)$matches[2] + 1;
-            $suggestedNextYear = "{$y1}/{$y2}";
-        } else {
-            $suggestedNextYear = '2027/2028';
-        }
+        $suggestedNextYear = '';
 
         // 2. Query reports filtered by selected academic year
         $query = ViolationReport::query()->with(['student', 'reporter']);
@@ -131,7 +131,7 @@ class DashboardController extends Controller
         $allReports = $query->orderBy('created_at', 'desc')->get();
 
         // 3. Overall KPI Metrics: 3 Metrik Sederhana
-        $totalReports = $allReports->count();
+        $totalReports = $allReports->whereIn('status', self::VERIFIED_REPORT_STATUSES)->count();
         $pendingCount = $allReports->whereIn('status', ['pending', 'dilaporkan'])->count();
         $verifiedCount = $allReports->whereNotIn('status', ['pending', 'dilaporkan', 'ditolak'])->count();
         $confirmedCount = $allReports->whereIn('status', ['dikonfirmasi', 'diverifikasi_kaprodi', 'diteruskan_kemahasiswaan'])->count();
@@ -168,11 +168,11 @@ class DashboardController extends Controller
             $facultyStats[$facName] = [
                 'name' => $facName,
                 'departments' => $depts,
-                'total' => $facReports->count(),
+                'total' => $verifiedFacReports->count(),
                 'ringan' => $verifiedFacReports->where('severity', 'Ringan')->count(),
                 'sedang' => $verifiedFacReports->where('severity', 'Sedang')->count(),
                 'berat' => $verifiedFacReports->where('severity', 'Berat')->count(),
-                'pending' => $facReports->whereIn('status', ['pending', 'dilaporkan'])->count(),
+                'pending' => 0,
                 'verified' => $verifiedFacReports->count(),
                 'rejected' => $facReports->where('status', 'ditolak')->count(),
                 'diproses' => $facReports->whereIn('status', ['diproses', 'sedang_diproses', 'dikonfirmasi'])->count(),
@@ -193,11 +193,7 @@ class DashboardController extends Controller
         ];
 
         // 6. Inbox Cepat Laporan Menunggu Verifikasi
-        $pendingReports = ViolationReport::whereIn('status', ['pending', 'dilaporkan'])
-            ->when($selectedAcademicYear !== 'all', function ($q) use ($selectedAcademicYear) { [$year, $semester] = $this->splitAcademicPeriod($selectedAcademicYear); $q->where('academic_year', $year)->where('semester', $semester); })
-            ->orderBy('created_at', 'desc')
-            ->take(5)
-            ->get();
+        $pendingReports = collect();
 
         return view('dashboard.kemahasiswaan', compact(
             'academicYears',
@@ -325,13 +321,13 @@ class DashboardController extends Controller
               ->orWhere('reported_department', $myDept);
         })->whereIn('status', self::VERIFIED_REPORT_STATUSES);
 
-        if ($selectedAcademicYear !== 'all') {
-            $query->where('academic_year', $selectedAcademicYear);
-        }
+        $this->applyAcademicPeriod($query, $selectedAcademicYear);
 
         $kajurReports = $query->get();
 
-        $totalKajurReports = $kajurReports->count();
+        $totalKajurReports = $kajurReports->whereIn('status', self::VERIFIED_REPORT_STATUSES)->count();
+        $pendingKajurCount = $kajurReports->where('status', 'dikonfirmasi')->count();
+        $completedKajurCount = $kajurReports->where('status', 'selesai')->count();
 
         $severityCounts = [
             'Ringan' => $kajurReports->where('severity', 'Ringan')->count(),
@@ -339,37 +335,38 @@ class DashboardController extends Controller
             'Berat'  => $kajurReports->where('severity', 'Berat')->count(),
         ];
 
-        // ── Cek notifikasi laporan baru (belum dilihat di Data Laporan) ──
+        // ── Cek notifikasi laporan baru masuk (dikonfirmasi Kemahasiswaan dan belum dibuka Kajur) ──
         $yearKey = str_replace('/', '-', $selectedAcademicYear);
         $lastViewed = session('kajur_last_viewed_reports_' . $user->id . '_' . $yearKey, 0);
-        $latestReport = ViolationReport::where(function ($q) use ($myDept) {
+        $latestReportQuery = ViolationReport::where(function ($q) use ($myDept) {
             $q->where('target_department', $myDept)
               ->orWhere('reported_department', $myDept);
-        })->whereIn('status', self::VERIFIED_REPORT_STATUSES)
-          ->when($selectedAcademicYear !== 'all', fn($q) => $q->where('academic_year', $selectedAcademicYear))
-          ->orderByDesc('verified_at')
-          ->first();
+        })->where('status', 'dikonfirmasi');
+        $this->applyAcademicPeriod($latestReportQuery, $selectedAcademicYear);
+        $latestReport = $latestReportQuery->orderByDesc('verified_at')->first();
 
         $hasUnreadReports = $latestReport && $latestReport->verified_at
             && $latestReport->verified_at->timestamp > $lastViewed;
 
-        $newReportsCount = $hasUnreadReports
-            ? ViolationReport::where(function ($q) use ($myDept) {
+        if ($hasUnreadReports) {
+            $countQuery = ViolationReport::where(function ($q) use ($myDept) {
                 $q->where('target_department', $myDept)
                   ->orWhere('reported_department', $myDept);
-            })->whereIn('status', self::VERIFIED_REPORT_STATUSES)
-              ->when($selectedAcademicYear !== 'all', fn($q) => $q->where('academic_year', $selectedAcademicYear))
-              ->whereRaw('UNIX_TIMESTAMP(verified_at) > ?', [$lastViewed])
-              ->count()
-            : 0;
+            })->where('status', 'dikonfirmasi')
+              ->where('verified_at', '>', date('Y-m-d H:i:s', $lastViewed));
+            $this->applyAcademicPeriod($countQuery, $selectedAcademicYear);
+            $newReportsCount = $countQuery->count();
+        } else {
+            $newReportsCount = 0;
+        }
 
         // ── 5 kasus terbaru ──
-        $recentCases = ViolationReport::where(function ($q) use ($myDept) {
+        $recentQuery = ViolationReport::where(function ($q) use ($myDept) {
             $q->where('target_department', $myDept)
               ->orWhere('reported_department', $myDept);
-        })->whereIn('status', self::VERIFIED_REPORT_STATUSES)
-          ->when($selectedAcademicYear !== 'all', fn($q) => $q->where('academic_year', $selectedAcademicYear))
-          ->orderBy('verified_at', 'desc')
+        })->whereIn('status', self::VERIFIED_REPORT_STATUSES);
+        $this->applyAcademicPeriod($recentQuery, $selectedAcademicYear);
+        $recentCases = $recentQuery->orderBy('verified_at', 'desc')
           ->take(5)
           ->get();
 
@@ -378,6 +375,8 @@ class DashboardController extends Controller
             'academicYears',
             'selectedAcademicYear',
             'totalKajurReports',
+            'pendingKajurCount',
+            'completedKajurCount',
             'severityCounts',
             'recentCases',
             'hasUnreadReports',
@@ -403,7 +402,7 @@ class DashboardController extends Controller
         })->when($selectedAcademicYear !== 'all', fn($q) => $q->where('academic_year', $selectedAcademicYear))->get();
         $verifiedFacultyReports = $facultyReports->whereIn('status', self::VERIFIED_REPORT_STATUSES);
 
-        $totalFacultyReports = $facultyReports->count();
+        $totalFacultyReports = $facultyReports->whereIn('status', self::VERIFIED_REPORT_STATUSES)->count();
         $completedCount = $facultyReports->where('status', 'selesai')->count();
         $inProgressCount = $facultyReports->whereIn('status', ['dikonfirmasi', 'diproses'])->count();
         $pendingCount = $facultyReports->where('status', 'pending')->count();
@@ -457,13 +456,11 @@ class DashboardController extends Controller
             $q->whereIn('target_department', $facultyDepts)
               ->orWhereIn('reported_department', $facultyDepts);
         });
-        if ($selectedAcademicYear && $selectedAcademicYear !== 'all') {
-            $reportsQuery->where('academic_year', $selectedAcademicYear);
-        }
+        $this->applyAcademicPeriod($reportsQuery, $selectedAcademicYear);
         $facultyReports = $reportsQuery->get();
         $verifiedFacultyReports = $facultyReports->whereIn('status', self::VERIFIED_REPORT_STATUSES);
 
-        $totalFacultyReports = $facultyReports->count();
+        $totalFacultyReports = $facultyReports->whereIn('status', self::VERIFIED_REPORT_STATUSES)->count();
         $completedCount = $facultyReports->where('status', 'selesai')->count();
         $inProgressCount = $facultyReports->whereIn('status', ['dikonfirmasi', 'diproses'])->count();
         $pendingCount = $facultyReports->whereIn('status', ['pending', 'dilaporkan'])->count();
@@ -524,11 +521,9 @@ class DashboardController extends Controller
         $selectedAcademicYear = $this->selectedAcademicYear($request, $activeAcademicYear);
 
         $reportsQuery = ViolationReport::with(['student', 'reporter'])->orderBy('created_at', 'desc');
-        if ($selectedAcademicYear && $selectedAcademicYear !== 'all') {
-            $reportsQuery->where('academic_year', $selectedAcademicYear);
-        }
+        $this->applyAcademicPeriod($reportsQuery, $selectedAcademicYear);
         $allReports = $reportsQuery->get();
-        $totalReports = $allReports->count();
+        $totalReports = $allReports->whereIn('status', self::VERIFIED_REPORT_STATUSES)->count();
         $pendingCount = $allReports->whereIn('status', ['pending', 'dilaporkan'])->count();
         $verifiedCount = $allReports->whereNotIn('status', ['pending', 'dilaporkan', 'ditolak'])->count();
         $verifiedReports = $allReports->whereIn('status', self::VERIFIED_REPORT_STATUSES);
@@ -562,11 +557,11 @@ class DashboardController extends Controller
             $facultyCounts[$facultyName] = $verifiedFacultyReports->count();
             $facultyStats[$facultyName] = [
                 'departments' => $facultyDepartments,
-                'total' => $facultyReports->count(),
+                'total' => $verifiedFacultyReports->count(),
                 'ringan' => $verifiedFacultyReports->where('severity', 'Ringan')->count(),
                 'sedang' => $verifiedFacultyReports->where('severity', 'Sedang')->count(),
                 'berat' => $verifiedFacultyReports->where('severity', 'Berat')->count(),
-                'pending' => $facultyReports->whereIn('status', ['pending', 'dilaporkan'])->count(),
+                'pending' => 0,
                 'verified' => $verifiedFacultyReports->count(),
                 'rejected' => $facultyReports->where('status', 'ditolak')->count(),
                 'deptBreakdown' => $deptBreakdown,

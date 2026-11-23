@@ -776,7 +776,8 @@ body {
   white-space: nowrap;
 }
 
-.report-status-verified {
+.report-status-verified,
+.report-status-completed {
   color: #078477;
   background: #effcf8;
   border-color: #bcefe2;
@@ -806,7 +807,8 @@ body {
   font-size: 0.68rem;
 }
 
-.report-status-verified .report-status-icon {
+.report-status-verified .report-status-icon,
+.report-status-completed .report-status-icon {
   background: #078f83;
 }
 
@@ -1351,4 +1353,175 @@ html.sipma-mobile-device #main-content .card-body {
   .container-fluid { padding: 0 !important; width: 100% !important; }
   .card-custom { border: none !important; box-shadow: none !important; }
   .print-only { display: block !important; }
+}
+
+
+/* ============================================================
+   SIPMA GLOBAL ANIMATIONS
+   Fade-in, slide-up, count-up, hover lift, stagger
+   ============================================================ */
+
+/* Keyframes */
+@keyframes sipmaFadeUp {
+  from { opacity: 0; transform: translateY(28px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes sipmaFadeIn {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+
+@keyframes sipmaSlideLeft {
+  from { opacity: 0; transform: translateX(-24px); }
+  to   { opacity: 1; transform: translateX(0); }
+}
+
+@keyframes sipmaSlideRight {
+  from { opacity: 0; transform: translateX(24px); }
+  to   { opacity: 1; transform: translateX(0); }
+}
+
+@keyframes sipmaScaleIn {
+  from { opacity: 0; transform: scale(0.90); }
+  to   { opacity: 1; transform: scale(1); }
+}
+
+@keyframes sipmaPulse {
+  0%   { box-shadow: 0 0 0 0 rgba(13, 148, 136, 0.35); }
+  70%  { box-shadow: 0 0 0 10px rgba(13, 148, 136, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(13, 148, 136, 0); }
+}
+
+@keyframes sipmaBarGrow {
+  from { transform: scaleY(0); transform-origin: bottom; }
+  to   { transform: scaleY(1); transform-origin: bottom; }
+}
+
+/* Base: only below-fold elements get opacity hidden via JS;
+   sipma-visible triggers the named animation */
+.sipma-animate.sipma-visible {
+  animation-fill-mode: both;
+  animation-timing-function: cubic-bezier(0.22, 0.61, 0.36, 1);
+  animation-duration: 0.55s;
+}
+
+/* Below-fold elements start hidden ONLY when observer has tagged them */
+.sipma-animate:not(.sipma-visible) {
+  opacity: 0;
+}
+
+/* Animation variants (applied by JS via data-anim attribute) */
+.sipma-animate[data-anim="fade-up"].sipma-visible        { animation-name: sipmaFadeUp; }
+.sipma-animate[data-anim="fade-in"].sipma-visible        { animation-name: sipmaFadeIn; }
+.sipma-animate[data-anim="slide-left"].sipma-visible     { animation-name: sipmaSlideLeft; }
+.sipma-animate[data-anim="slide-right"].sipma-visible    { animation-name: sipmaSlideRight; }
+.sipma-animate[data-anim="scale-in"].sipma-visible       { animation-name: sipmaScaleIn; }
+
+/* Stagger delays (data-delay="1" ... "8") */
+.sipma-animate[data-delay="1"].sipma-visible  { animation-delay: 0.05s; }
+.sipma-animate[data-delay="2"].sipma-visible  { animation-delay: 0.12s; }
+.sipma-animate[data-delay="3"].sipma-visible  { animation-delay: 0.19s; }
+.sipma-animate[data-delay="4"].sipma-visible  { animation-delay: 0.26s; }
+.sipma-animate[data-delay="5"].sipma-visible  { animation-delay: 0.33s; }
+.sipma-animate[data-delay="6"].sipma-visible  { animation-delay: 0.40s; }
+.sipma-animate[data-delay="7"].sipma-visible  { animation-delay: 0.47s; }
+.sipma-animate[data-delay="8"].sipma-visible  { animation-delay: 0.54s; }
+
+/* Hover lift for cards */
+.card:not(.no-hover):hover {
+  transform: translateY(-3px);
+  box-shadow: 0 10px 28px rgba(0,0,0,0.11) !important;
+  transition: transform 0.22s cubic-bezier(0.22,0.61,0.36,1),
+              box-shadow 0.22s cubic-bezier(0.22,0.61,0.36,1);
+}
+.card {
+  transition: transform 0.22s cubic-bezier(0.22,0.61,0.36,1),
+              box-shadow 0.22s cubic-bezier(0.22,0.61,0.36,1);
+}
+
+/* Stat number count-up highlight */
+.sipma-countup {
+  display: inline-block;
+  transition: color 0.3s;
+}
+
+/* Badge pop on load */
+.report-status-badge {
+  animation: sipmaScaleIn 0.35s cubic-bezier(0.22,0.61,0.36,1) both;
+}
+
+/* Table row stagger fade */
+.table tbody tr {
+  animation: sipmaFadeUp 0.4s cubic-bezier(0.22,0.61,0.36,1) both;
+}
+.table tbody tr:nth-child(1)  { animation-delay: 0.04s; }
+.table tbody tr:nth-child(2)  { animation-delay: 0.09s; }
+.table tbody tr:nth-child(3)  { animation-delay: 0.14s; }
+.table tbody tr:nth-child(4)  { animation-delay: 0.19s; }
+.table tbody tr:nth-child(5)  { animation-delay: 0.24s; }
+.table tbody tr:nth-child(6)  { animation-delay: 0.29s; }
+.table tbody tr:nth-child(7)  { animation-delay: 0.34s; }
+.table tbody tr:nth-child(8)  { animation-delay: 0.39s; }
+
+/* Navbar item slide */
+.sipma-app-topbar .nav-link,
+#accordionSidebar .nav-item {
+  transition: background 0.18s, color 0.18s, padding-left 0.18s;
+}
+
+/* Alert & flash message entrance */
+.alert {
+  animation: sipmaSlideLeft 0.4s cubic-bezier(0.22,0.61,0.36,1) both;
+}
+
+/* Button press feedback */
+.btn {
+  transition: transform 0.12s, box-shadow 0.12s, background 0.18s, opacity 0.18s;
+}
+.btn:active {
+  transform: scale(0.96);
+}
+
+/* Spinner for loading state */
+@keyframes sipmaSpin {
+  to { transform: rotate(360deg); }
+}
+.sipma-spinner {
+  display: inline-block;
+  width: 18px; height: 18px;
+  border: 2px solid currentColor;
+  border-top-color: transparent;
+  border-radius: 50%;
+  animation: sipmaSpin 0.7s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sipma-animate,
+  .card,
+  .btn,
+  .alert,
+  .table tbody tr,
+  .report-status-badge { animation: none !important; transition: none !important; }
+}
+
+
+/* ── Waving Hand Emoji ── */
+@keyframes sipmaWave {
+  0%   { transform: rotate(0deg); }
+  10%  { transform: rotate(14deg); }
+  20%  { transform: rotate(-8deg); }
+  30%  { transform: rotate(14deg); }
+  40%  { transform: rotate(-4deg); }
+  50%  { transform: rotate(10deg); }
+  60%  { transform: rotate(0deg); }
+  100% { transform: rotate(0deg); }
+}
+
+.sipma-wave {
+  display: inline-block;
+  transform-origin: 70% 70%;
+  animation: sipmaWave 2s ease-in-out infinite;
+  animation-delay: 0.6s;
+  font-style: normal;
 }
