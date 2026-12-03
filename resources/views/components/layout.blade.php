@@ -165,7 +165,7 @@
             position: fixed;
             top: 50%;
             left: 242px;
-            z-index: 1050;
+            z-index: 1030;
             width: 36px;
             height: 36px;
             background: #1e293b;
@@ -185,7 +185,7 @@
             position: fixed;
             top: 12px;
             left: 12px;
-            z-index: 1050;
+            z-index: 1030;
             width: 38px;
             height: 38px;
             border-radius: 50%;
@@ -337,7 +337,7 @@
         .border-left-info { border-left: 4px solid #0891b2 !important; }
 
         /* ── Chart expand modal overlay ── */
-        #chartModal, #warekChartModal, #warekDeptModal {
+        #chartModal, #warekChartModal {
             display: none;
             position: fixed;
             top: 0; left: 0; right: 0; bottom: 0;
@@ -350,15 +350,15 @@
             opacity: 0;
             transition: opacity 0.28s cubic-bezier(0.16, 1, 0.3, 1);
         }
-        #chartModal.open, #warekChartModal.open, #warekDeptModal.open {
+        #chartModal.open, #warekChartModal.open {
             display: flex !important;
             opacity: 1;
             animation: sipmaModalBackdropFadeIn 0.28s cubic-bezier(0.16, 1, 0.3, 1) forwards;
         }
-        #chartModal.closing, #warekChartModal.closing, #warekDeptModal.closing {
+        #chartModal.closing, #warekChartModal.closing {
             animation: sipmaModalBackdropFadeOut 0.22s ease-in forwards;
         }
-        #chartModal .chart-modal-box, #warekChartModal > div, #warekDeptModal > div {
+        #chartModal .chart-modal-box, #warekChartModal > div {
             background: #ffffff;
             border-radius: 20px;
             padding: 28px;
@@ -372,14 +372,20 @@
             opacity: 0;
             transition: transform 0.28s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.25s ease;
         }
-        #chartModal.open .chart-modal-box, #warekChartModal.open > div, #warekDeptModal.open > div {
+        #chartModal.open .chart-modal-box, #warekChartModal.open > div {
             transform: translateY(0);
             opacity: 1;
             animation: sipmaModalSlideIn 0.3s cubic-bezier(0.16, 1, 0.3, 1) forwards;
         }
-        #chartModal.closing .chart-modal-box, #warekChartModal.closing > div, #warekDeptModal.closing > div {
+        #chartModal.closing .chart-modal-box, #warekChartModal.closing > div {
             animation: sipmaModalSlideOut 0.2s cubic-bezier(0.4, 0, 1, 1) forwards;
         }
+        /* warekDeptModal: position:absolute di dalam card rekapitulasi — handle via inline style */
+        #warekDeptModal { opacity: 1 !important; transition: none !important; }
+
+        /* Ensure Bootstrap modals stay on top of backdrop and never get trapped */
+        .modal-backdrop { z-index: 1040 !important; }
+        .modal { z-index: 1050 !important; }
 
         @keyframes sipmaModalBackdropFadeIn {
             from { opacity: 0; }
@@ -774,6 +780,14 @@
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@4.6.2/dist/js/bootstrap.bundle.min.js"></script>
     <script src="{{ asset('js/sb-admin-2.min.js') }}"></script>
     <script>
+        /* ── Move Bootstrap modals to <body> to avoid stacking context & backdrop trap ── */
+        $(document).on('show.bs.modal', '.modal', function () {
+            if (this.parentNode !== document.body) {
+                $(this).appendTo('body');
+            }
+        });
+    </script>
+    <script>
         /* ── Sidebar collapse toggle ── */
         (function () {
             const btn   = document.getElementById('sidebarCollapseBtn');
@@ -1077,6 +1091,11 @@
             requestAnimationFrame(() => requestAnimationFrame(() => {
                 wrapper.style.opacity = '1';
                 wrapper.style.transform = 'translateY(0)';
+                setTimeout(() => {
+                    wrapper.style.transform = '';
+                    wrapper.style.transition = '';
+                    wrapper.style.opacity = '';
+                }, 400);
             }));
         }
 

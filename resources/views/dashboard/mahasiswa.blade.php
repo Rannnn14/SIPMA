@@ -387,21 +387,16 @@
                 <div class="row">
                     <!-- NIM Terlapor (Input Utama untuk Auto-Lookup) -->
                     <div class="col-md-6 mb-4">
-                        <label class="font-weight-bold text-dark small mb-2 d-flex justify-content-between align-items-center">
-                            <span>NIM Mahasiswa Terlapor <span class="text-danger">*</span></span>
-                            <span id="nimLookupBadge" class="badge badge-light border text-muted px-2 py-1" style="display: none; font-size: 0.75rem;"></span>
+                        <label class="font-weight-bold text-dark small mb-2">
+                            NIM Mahasiswa Terlapor <span class="text-danger">*</span>
                         </label>
-                        <div class="modern-input-group position-relative">
+                        <div class="modern-input-group">
                             <i class="fas fa-id-card input-icon"></i>
                             <input type="text" name="reported_nim" id="reportedNimInput" value="{{ old('reported_nim') }}" required 
-                                class="form-control" style="padding-right: 85px;" placeholder="Masukkan NIM terlapor" autocomplete="off">
-                            <button type="button" id="btnSearchNim" class="btn btn-sm btn-outline-primary" 
-                                style="position: absolute; right: 8px; top: 50%; transform: translateY(-50%); border-radius: 8px; font-weight: 600; padding: 4px 12px; font-size: 0.8rem; z-index: 5;">
-                                <i class="fas fa-search mr-1" id="btnSearchNimIcon"></i> <span id="btnSearchNimText">Cari</span>
-                            </button>
+                                class="form-control" placeholder="Masukkan NIM terlapor" autocomplete="off">
                         </div>
-                        <small class="text-muted mt-1 d-block" id="nimHelperText">
-                            Ketik NIM pihak terlapor (nama akan terisi otomatis).
+                        <small class="text-muted mt-1 d-block">
+                            Masukkan NIM mahasiswa terlapor.
                         </small>
                     </div>
 
@@ -413,7 +408,7 @@
                             <input type="text" name="reported_name" id="reportedNameInput" value="{{ old('reported_name') }}" required 
                                 class="form-control" placeholder="Masukkan nama mahasiswa terlapor">
                         </div>
-                        <small class="text-muted mt-1 d-block" id="nameHelperText">Terisi otomatis saat mencari NIM, atau ketik manual.</small>
+                        <small class="text-muted mt-1 d-block">Nama lengkap mahasiswa terlapor.</small>
                     </div>
 
                     <!-- Fakultas Terlapor (Baru) -->
@@ -826,25 +821,33 @@
                 });
             }
 
-            // 4. Auto-Lookup Mahasiswa Berdasarkan NIM (Bridge API & Database)
+            // 4. Auto-Lookup Mahasiswa Berdasarkan NIM di Latar Belakang (Silent Background Lookup)
             const nimInput = document.getElementById('reportedNimInput');
             const nameInput = document.getElementById('reportedNameInput');
-            const btnSearchNim = document.getElementById('btnSearchNim');
-            const btnSearchIcon = document.getElementById('btnSearchNimIcon');
-            const btnSearchText = document.getElementById('btnSearchNimText');
-            const nimBadge = document.getElementById('nimLookupBadge');
-            const nimHelper = document.getElementById('nimHelperText');
+            const semesterInput = document.getElementById('reportedSemesterInput');
 
             let debounceTimer = null;
             let lastSearchedNim = '';
+
+            function clearReportedFields() {
+                if (nameInput) nameInput.value = '';
+                if (semesterInput) semesterInput.value = '';
+                if (facultySelect) {
+                    facultySelect.value = '';
+                    if (departmentSelect) {
+                        departmentSelect.innerHTML = '<option value="">-- Pilih Jurusan / Prodi --</option>';
+                        departmentSelect.value = '';
+                    }
+                }
+            }
 
             function performNimLookup(force = false) {
                 if (!nimInput || !nameInput) return;
 
                 const nim = nimInput.value.trim();
                 if (!nim || nim.length < 3) {
-                    if (nimBadge) nimBadge.style.display = 'none';
-                    if (nimHelper) nimHelper.innerHTML = 'Ketik NIM pihak terlapor (nama akan terisi otomatis).';
+                    lastSearchedNim = '';
+                    clearReportedFields();
                     return;
                 }
 
@@ -854,15 +857,6 @@
 
                 lastSearchedNim = nim;
 
-                if (btnSearchIcon) btnSearchIcon.className = 'fas fa-spinner fa-spin mr-1';
-                if (btnSearchText) btnSearchText.textContent = 'Mencari...';
-                if (btnSearchNim) btnSearchNim.disabled = true;
-                if (nimBadge) {
-                    nimBadge.style.display = 'inline-block';
-                    nimBadge.className = 'badge badge-info text-white px-2 py-1';
-                    nimBadge.innerHTML = '<i class="fas fa-circle-notch fa-spin mr-1"></i> Memeriksa...';
-                }
-
                 fetch(`{{ route('students.lookup') }}?nim=${encodeURIComponent(nim)}`, {
                     headers: {
                         'Accept': 'application/json',
@@ -871,15 +865,15 @@
                 })
                 .then(res => res.json())
                 .then(data => {
+                    // Pastikan input NIM masih sama saat respon tiba
+                    if (nimInput.value.trim() !== nim) return;
+
                     if (data.success && data.data) {
                         const student = data.data;
 
-                        // 1. Isi nama lengkap
+                        // Langsung muncul data tanpa notifikasi
                         nameInput.value = student.name || '';
-                        nameInput.style.backgroundColor = '#ecfdf5';
-                        setTimeout(() => { nameInput.style.backgroundColor = ''; }, 1800);
 
-                        // 2. Otomatis pilih Fakultas dan Jurusan / Prodi
                         const targetFaculty = student.faculty || (student.department && departmentFacultyMap[student.department] ? departmentFacultyMap[student.department] : null);
                         const targetDept = student.department;
 
@@ -887,7 +881,6 @@
                             for (let opt of facultySelect.options) {
                                 if (opt.value && (opt.value.toLowerCase() === targetFaculty.toLowerCase() || opt.textContent.toLowerCase().includes(targetFaculty.toLowerCase()))) {
                                     facultySelect.value = opt.value;
-                                    // Trigger filter daftar jurusan sesuai fakultas
                                     facultySelect.dispatchEvent(new Event('change'));
                                     break;
                                 }
@@ -904,68 +897,35 @@
                             }
                         }
 
-                        // Sorot visual pada dropdown Fakultas & Jurusan
-                        if (facultySelect && facultySelect.value) {
-                            facultySelect.style.backgroundColor = '#ecfdf5';
-                            setTimeout(() => { facultySelect.style.backgroundColor = ''; }, 1800);
-                        }
-                        if (departmentSelect && departmentSelect.value) {
-                            departmentSelect.style.backgroundColor = '#ecfdf5';
-                            setTimeout(() => { departmentSelect.style.backgroundColor = ''; }, 1800);
-                        }
-
-                        // 3. Otomatis isi Semester Terlapor
-                        const semesterInput = document.getElementById('reportedSemesterInput');
                         if (semesterInput && student.semester) {
                             semesterInput.value = student.semester;
-                            semesterInput.style.backgroundColor = '#ecfdf5';
-                            setTimeout(() => { semesterInput.style.backgroundColor = ''; }, 1800);
-                        }
-
-                        const sourceLabel = data.source === 'bridge_api' ? 'Bridge API' : 'Basis Data';
-                        if (nimBadge) {
-                            nimBadge.style.display = 'inline-block';
-                            nimBadge.className = 'badge badge-success text-white px-2 py-1';
-                            nimBadge.innerHTML = `<i class="fas fa-check-circle mr-1"></i> Terdata (${sourceLabel})`;
-                        }
-                        if (nimHelper) {
-                            const semInfo = student.semester ? ` (Semester ${student.semester})` : '';
-                            nimHelper.innerHTML = `<span class="text-success font-weight-bold"><i class="fas fa-check-circle mr-1"></i> Ditemukan: ${student.name} ${student.department ? '— ' + student.department : ''}${semInfo}</span>`;
                         }
                     } else {
-                        if (nimBadge) {
-                            nimBadge.style.display = 'inline-block';
-                            nimBadge.className = 'badge badge-warning text-dark px-2 py-1';
-                            nimBadge.innerHTML = '<i class="fas fa-info-circle mr-1"></i> Belum Terdata';
-                        }
-                        if (nimHelper) {
-                            nimHelper.innerHTML = '<span class="text-muted"><i class="fas fa-info-circle mr-1"></i> NIM belum terdata di sistem/API. Silakan isi nama secara manual.</span>';
-                        }
+                        // Jika tidak ditemukan, kosongkan field tanpa pemberitahuan
+                        clearReportedFields();
                     }
                 })
                 .catch(err => {
                     console.error('Error lookup NIM:', err);
-                    if (nimBadge) {
-                        nimBadge.style.display = 'inline-block';
-                        nimBadge.className = 'badge badge-secondary text-white px-2 py-1';
-                        nimBadge.innerHTML = '<i class="fas fa-times-circle mr-1"></i> Gagal Memeriksa';
-                    }
-                })
-                .finally(() => {
-                    if (btnSearchIcon) btnSearchIcon.className = 'fas fa-search mr-1';
-                    if (btnSearchText) btnSearchText.textContent = 'Cari';
-                    if (btnSearchNim) btnSearchNim.disabled = false;
                 });
             }
 
             if (nimInput) {
                 nimInput.addEventListener('input', function () {
                     clearTimeout(debounceTimer);
+                    const val = this.value.trim();
+                    if (val.length === 0) {
+                        lastSearchedNim = '';
+                        clearReportedFields();
+                    } else if (val.length >= 4) {
+                        debounceTimer = setTimeout(() => performNimLookup(false), 400);
+                    }
+                });
+
+                nimInput.addEventListener('blur', function () {
+                    clearTimeout(debounceTimer);
                     if (this.value.trim().length >= 4) {
-                        debounceTimer = setTimeout(() => performNimLookup(false), 500);
-                    } else {
-                        if (nimBadge) nimBadge.style.display = 'none';
-                        if (nimHelper) nimHelper.innerHTML = 'Ketik NIM pihak terlapor (nama akan terisi otomatis).';
+                        performNimLookup(false);
                     }
                 });
 
@@ -975,14 +935,6 @@
                         clearTimeout(debounceTimer);
                         performNimLookup(true);
                     }
-                });
-            }
-
-            if (btnSearchNim) {
-                btnSearchNim.addEventListener('click', function (e) {
-                    e.preventDefault();
-                    clearTimeout(debounceTimer);
-                    performNimLookup(true);
                 });
             }
         });

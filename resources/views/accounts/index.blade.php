@@ -255,8 +255,10 @@
 
     <div class="modal fade" id="editAccountModal" tabindex="-1" role="dialog" aria-labelledby="editAccountTitle" aria-hidden="true">
         <div class="modal-dialog modal-lg modal-dialog-centered" role="document">
-            <form method="POST" id="editAccountForm" class="modal-content border-0 shadow-lg" style="border-radius:16px;overflow:hidden;">
+            <form method="POST" id="editAccountForm" class="modal-content border-0 shadow-lg" style="border-radius:16px;overflow:hidden;" action="{{ old('edit_user_id') ? route('kemahasiswaan.accounts.update', old('edit_user_id')) : '#' }}">
                 @csrf @method('PUT')
+                <input type="hidden" name="account_form" value="edit">
+                <input type="hidden" name="edit_user_id" id="editUserIdField" value="{{ old('edit_user_id') }}">
                 <div class="modal-header text-white border-0" style="background:linear-gradient(110deg,#134e4a,#0d9488);">
                     <div>
                         <h5 class="modal-title font-weight-bold mb-1" id="editAccountTitle"><i class="fas fa-user-edit mr-2"></i>Edit Akun</h5>
@@ -369,10 +371,12 @@
             });
             document.querySelectorAll('.edit-account').forEach(function (button) {
                 button.addEventListener('click', function () {
-                    document.getElementById('editAccountForm').action = editUrlTemplate.replace('__USER__', this.dataset.id);
-                    document.getElementById('editName').value = this.dataset.name;
-                    document.getElementById('editEmail').value = this.dataset.email;
-                    document.getElementById('editUsername').value = this.dataset.username;
+                    const userId = this.dataset.id;
+                    document.getElementById('editAccountForm').action = editUrlTemplate.replace('__USER__', userId);
+                    document.getElementById('editUserIdField').value = userId;
+                    document.getElementById('editName').value = this.dataset.name || '';
+                    document.getElementById('editEmail').value = this.dataset.email || '';
+                    document.getElementById('editUsername').value = this.dataset.username || '';
                     document.getElementById('editAccountSubtitle').textContent = 'Mengedit akun ' + this.dataset.username;
                     document.getElementById('editRole').value = this.dataset.role;
                     document.getElementById('editFaculty').value = this.dataset.faculty || '';
@@ -395,6 +399,23 @@
             });
             @if ($errors->any() && old('account_form') === 'create')
                 $('#createAccountModal').modal('show');
+            @endif
+            @if ($errors->any() && old('account_form') === 'edit' && old('edit_user_id'))
+                (function() {
+                    const userId = @json(old('edit_user_id'));
+                    document.getElementById('editAccountForm').action = editUrlTemplate.replace('__USER__', userId);
+                    document.getElementById('editUserIdField').value = userId;
+                    document.getElementById('editName').value = @json(old('name', ''));
+                    document.getElementById('editEmail').value = @json(old('email', ''));
+                    document.getElementById('editUsername').value = @json(old('username', ''));
+                    const role = @json(old('role', 'kajur'));
+                    document.getElementById('editRole').value = role;
+                    document.getElementById('editFaculty').value = @json(old('faculty', ''));
+                    document.getElementById('editDepartment').value = @json(old('department', ''));
+                    updateRoleFields('edit', role);
+                    document.getElementById('editAccountSubtitle').textContent = 'Memperbaiki data akun (ada error)';
+                    $('#editAccountModal').modal('show');
+                })();
             @endif
         })();
     </script>

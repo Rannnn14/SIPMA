@@ -925,7 +925,9 @@ class ReportController extends Controller
     {
         /** @var User $user Authenticated routes resolve to the application's User model. */
         $user = Auth::user();
-        $query = ViolationReport::whereNotIn('status', ['pending', 'dilaporkan', 'ditolak']);
+        $isInboxExport = $request->query('type') === 'inbox';
+
+        $query = ViolationReport::query();
 
         $selectedAcademicYear = $this->normalizeAcademicPeriod((string) $request->query(
             'academic_year',
@@ -938,7 +940,6 @@ class ReportController extends Controller
 
         if ($user && $user->isKajur()) {
             $dept = $user->department;
-            $query->where('status', '!=', 'ditolak');
             if ($dept) {
                 $query->where(function ($q) use ($dept) {
                     $q->where('target_department', $dept)
@@ -947,18 +948,63 @@ class ReportController extends Controller
             } else {
                 $query->whereRaw('1 = 0');
             }
+
+            if ($isInboxExport) {
+                // Ekspor Inbox Kajur: hanya laporan masuk yang belum diperiksa (status dikonfirmasi)
+                $query->where('status', 'dikonfirmasi');
+            } else {
+                // Ekspor Riwayat & Navbar Kajur: HANYA yang ada di riwayat laporan saja (yang sudah diperiksa / selesai)
+                if ($request->filled('status') && $request->status !== 'all') {
+                    $query->where('status', $request->status);
+                } else {
+                    $query->where('status', 'selesai');
+                }
+            }
         } elseif ($user && ($user->isWadek3() || $user->isDekan())) {
             $allowedDepts = array_keys(array_filter(self::departmentFacultyMap(), fn($f) => $f === $user->faculty));
             $query->where(function ($q) use ($allowedDepts) {
                 $q->whereIn('target_department', $allowedDepts)
                   ->orWhereIn('reported_department', $allowedDepts);
             });
+
+            if ($isInboxExport) {
+                $query->whereIn('status', ['pending', 'dilaporkan']);
+            } else {
+                $query->whereNotIn('status', ['pending', 'dilaporkan', 'ditolak']);
+            }
+        } else {
+            // Kemahasiswaan / Admin / Warek / default
+            if ($isInboxExport) {
+                $query->whereIn('status', ['pending', 'dilaporkan']);
+            } else {
+                $query->whereNotIn('status', ['pending', 'dilaporkan', 'ditolak']);
+            }
+        }
+
+        // Filter tambahan jika diteruskan dari request pencarian/keparahan/jurusan
+        if ($request->filled('department')) {
+            $query->where(function ($q) use ($request) {
+                $q->where('target_department', $request->department)
+                  ->orWhere('reported_department', $request->department);
+            });
+        }
+        if ($request->filled('severity')) {
+            $query->where('severity', $request->severity);
+        }
+        if ($request->filled('search')) {
+            $search = $request->search;
+            $query->where(function ($q) use ($search) {
+                $q->where('report_number', 'like', "%{$search}%")
+                  ->orWhere('reported_name', 'like', "%{$search}%")
+                  ->orWhere('reported_nim', 'like', "%{$search}%")
+                  ->orWhere('incident_location', 'like', "%{$search}%");
+            });
         }
 
         $reports = $query->orderBy('academic_year')->orderBy('semester')->orderBy('created_at', 'desc')->get();
         $filenamePrefix = $user && $user->isKajur()
-            ? 'data_laporan_' . \Illuminate\Support\Str::slug($user->department ?: 'jurusan')
-            : 'rekap_laporan_terverifikasi';
+            ? ($isInboxExport ? 'inbox_laporan_' : 'riwayat_laporan_') . \Illuminate\Support\Str::slug($user->department ?: 'jurusan')
+            : ($isInboxExport ? 'inbox_laporan' : 'rekap_laporan_terverifikasi');
         $filename = $filenamePrefix . '_' . date('Ymd_His') . '.xlsx';
 
         $columns = [
@@ -973,12 +1019,17 @@ class ReportController extends Controller
             'Status'
         ];
 
+        if ($user && $user->isKajur() && !$isInboxExport) {
+            $columns[] = 'Tindakan / Sanksi';
+            $columns[] = 'Catatan Pemeriksaan';
+        }
+
         $groupedReports = $reports->groupBy(fn ($r) => ($r->academic_year ?: 'Tanpa TA') . ' ' . ($r->semester ?: 'Gasal'));
         $sheets = [];
         foreach ($groupedReports as $period => $periodReports) {
             $rows = [$columns];
             foreach ($periodReports as $r) {
-                $rows[] = [
+                $row = [
                     $r->report_number,
                     $r->academic_year . ' ' . ($r->semester ?: 'Gasal'),
                     $r->incident_date ? $r->incident_date->format('Y-m-d') : '-',
@@ -989,6 +1040,11 @@ class ReportController extends Controller
                     $r->severity ?? 'Ringan',
                     $r->status_label,
                 ];
+                if ($user && $user->isKajur() && !$isInboxExport) {
+                    $row[] = $r->sanction_type ?: '-';
+                    $row[] = $r->kajur_notes ?: '-';
+                }
+                $rows[] = $row;
             }
             $sheets[] = ['name' => $period, 'rows' => $rows];
         }

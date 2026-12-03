@@ -89,7 +89,7 @@
             <div class="card-body"><div style="height:260px;position:relative;cursor:zoom-in;" title="Klik grafik untuk memperbesar"><canvas id="warekDeptChart"></canvas></div><small class="text-muted d-block text-right mt-2"><i class="fas fa-search-plus mr-1"></i>Klik grafik atau tombol Perbesar grafik untuk melihat ukuran penuh.</small></div>
         </div>
 
-        <div class="card shadow-sm mb-4" id="warekFacultyRecap">
+        <div class="card shadow-sm mb-4" id="warekFacultyRecap" style="position:relative;">
             <div class="card-header py-3 bg-white border-bottom d-flex justify-content-between align-items-center flex-wrap" style="gap:10px;">
                 <h6 class="m-0 font-weight-bold" style="color:#0d9488;" id="warekRecapTitle"><i class="fas fa-table mr-1"></i> Rekapitulasi Jurusan</h6>
                 <div class="d-flex align-items-center flex-wrap" style="gap:8px;">
@@ -124,11 +124,42 @@
             </div>
         </div>
 
-        <div id="warekDeptModal" style="display:none;position:fixed;inset:0;background:rgba(15,23,42,.7);backdrop-filter:blur(4px);z-index:999998;align-items:center;justify-content:center;padding:16px;">
-            <div style="background:#fff;border-radius:16px;width:92vw;max-width:520px;padding:26px;position:relative;box-shadow:0 25px 50px -12px rgba(0,0,0,.4);">
-                <button type="button" id="closeWarekDeptModal" aria-label="Tutup" style="position:absolute;top:14px;right:14px;border:0;border-radius:50%;width:34px;height:34px;background:#f1f5f9;color:#64748b;"><i class="fas fa-times"></i></button>
-                <h5 class="font-weight-bold mb-1 pr-4" id="warekModalTitle" style="color:#0f766e;"></h5><p class="text-muted small mb-3" id="warekModalSubtitle"></p>
-                <div style="height:260px;position:relative;"><canvas id="warekDetailChart"></canvas></div>
+        {{-- Modal detail jurusan, mengikuti pola detail Wadek 3 --}}
+        <div id="warekDeptModal" style="display:none; position:fixed; top:0; left:0; right:0; bottom:0; background:rgba(15,23,42,0.7); backdrop-filter:blur(4px); z-index:999998; align-items:center; justify-content:center;">
+            <div style="background:#fff; border-radius:20px; width:92vw; max-width:520px; padding:28px; position:relative; box-shadow:0 25px 50px -12px rgba(0,0,0,0.4);">
+                <button type="button" id="closeWarekDeptModal" aria-label="Tutup" style="position:absolute; top:16px; right:16px; background:#f1f5f9; border:1px solid #e2e8f0; border-radius:50%; width:36px; height:36px; cursor:pointer; display:flex; align-items:center; justify-content:center; font-size:1rem; color:#64748b;">
+                    <i class="fas fa-times"></i>
+                </button>
+                <h5 class="font-weight-bold mb-1 pr-4" id="warekModalTitle" style="color:#0f766e;"></h5>
+                <p class="text-muted small mb-4" id="warekModalSubtitle"></p>
+                <div class="d-flex justify-content-around mb-4">
+                    <div class="text-center">
+                        <div class="rounded-circle d-inline-flex align-items-center justify-content-center mb-1" style="width:52px; height:52px; background:#ecfdf5;">
+                            <span class="font-weight-bold" style="color:#059669; font-size:1.3rem;" id="warekModalRingan">0</span>
+                        </div>
+                        <div class="text-xs font-weight-bold text-muted">Ringan</div>
+                    </div>
+                    <div class="text-center">
+                        <div class="rounded-circle d-inline-flex align-items-center justify-content-center mb-1" style="width:52px; height:52px; background:#fffbeb;">
+                            <span class="font-weight-bold" style="color:#d97706; font-size:1.3rem;" id="warekModalSedang">0</span>
+                        </div>
+                        <div class="text-xs font-weight-bold text-muted">Sedang</div>
+                    </div>
+                    <div class="text-center">
+                        <div class="rounded-circle d-inline-flex align-items-center justify-content-center mb-1" style="width:52px; height:52px; background:#fef2f2;">
+                            <span class="font-weight-bold" style="color:#dc2626; font-size:1.3rem;" id="warekModalBerat">0</span>
+                        </div>
+                        <div class="text-xs font-weight-bold text-muted">Berat</div>
+                    </div>
+                </div>
+                <div style="position:relative; height:220px;">
+                    <canvas id="warekDetailChart"></canvas>
+                </div>
+                <div class="text-center small mt-3">
+                    <span class="mr-3"><i class="fas fa-circle text-success mr-1"></i> Ringan</span>
+                    <span class="mr-3"><i class="fas fa-circle text-warning mr-1"></i> Sedang</span>
+                    <span><i class="fas fa-circle text-danger mr-1"></i> Berat</span>
+                </div>
             </div>
         </div>
 
@@ -148,82 +179,177 @@
                 facultyData[@json(\Illuminate\Support\Str::slug($facultyName))] = {name:@json(\App\Http\Controllers\ReportController::facultyDisplayName($facultyName)),labels:@json(array_keys($stats['deptBreakdown'])),values:@json(array_values($stats['deptBreakdown']))};
             @endforeach
             const facultySelect = document.getElementById('warekFacultySelect');
-            const recapTitle = document.getElementById('warekRecapTitle');
-            const visibleTable = () => document.querySelector('.warek-faculty-table:not([style*="display: none"])');
+            const recapTitle   = document.getElementById('warekRecapTitle');
+            const chartCard    = document.getElementById('warekDeptChartCard');
+
+            /* ---- filter helper ---- */
+            const getVisiblePanel = () => document.querySelector('.warek-faculty-table[data-visible="1"]');
             const applyFilters = () => {
-                const panel = visibleTable(); if (!panel) return;
+                const panel = getVisiblePanel(); if (!panel) return;
                 const status = document.getElementById('warekFilterStatus').value;
-                const query = document.getElementById('warekSearchDept').value.trim().toLowerCase();
-                let visible = 0;
+                const query  = document.getElementById('warekSearchDept').value.trim().toLowerCase();
+                let visible  = 0;
                 panel.querySelectorAll('.warek-dept-row').forEach(row => {
                     const show = (status === 'all' || row.dataset.status === status) && row.dataset.dept.includes(query);
                     row.style.display = show ? '' : 'none'; if (show) visible++;
                 });
                 panel.querySelector('.warek-no-result').classList.toggle('d-none', visible > 0);
             };
+
+            /* ---- faculty / chart update ---- */
             let deptChart;
-            const updateFaculty = () => {
-                const slug = facultySelect.value; const data = facultyData[slug]; if (!data) return;
-                document.querySelectorAll('.warek-faculty-table').forEach(panel => { panel.style.display = panel.dataset.faculty === slug ? '' : 'none'; });
+            const updateFaculty = (scrollToChart) => {
+                const slug = facultySelect.value;
+                const data = facultyData[slug];
+                if (!data) return;
+
+                /* show correct table */
+                document.querySelectorAll('.warek-faculty-table').forEach(panel => {
+                    const isActive = panel.dataset.faculty === slug;
+                    panel.style.display = isActive ? '' : 'none';
+                    panel.dataset.visible = isActive ? '1' : '0';
+                });
                 recapTitle.innerHTML = '<i class="fas fa-table mr-1"></i> Rekapitulasi Jurusan di Lingkungan ' + data.name;
+
+                /* update bar chart */
                 if (deptChart) {
-                    const topLabels = data.labels.slice(0, 5);
-                    const topValues = data.values.slice(0, 5);
-                    deptChart.data.labels = topLabels;
-                    deptChart.data.datasets[0].data = topValues;
+                    deptChart.data.labels            = data.labels.slice(0, 5);
+                    deptChart.data.datasets[0].data  = data.values.slice(0, 5);
                     deptChart.update();
                 }
+
                 applyFilters();
+
+                /* scroll to chart when user switches faculty (not on first load) */
+                if (scrollToChart && chartCard) {
+                    setTimeout(() => chartCard.scrollIntoView({ behavior: 'smooth', block: 'start' }), 80);
+                }
             };
+
+            /* ---- init bar chart ---- */
             const initialFaculty = facultySelect.options[0]?.value;
-            const initialData = facultyData[initialFaculty];
-            deptChart = new Chart(document.getElementById('warekDeptChart'), {type:'bar',data:{labels:initialData?.labels.slice(0,5) || [],datasets:[{label:'Jumlah',data:initialData?.values.slice(0,5) || [],backgroundColor:'#0d9488',borderRadius:6,barThickness:28}]},options:{indexAxis:'y',responsive:true,maintainAspectRatio:false,animation:{duration:900,easing:'easeOutQuart'},scales:{x:{beginAtZero:true,ticks:{precision:0,maxTicksLimit:6}},y:{ticks:{autoSkip:false,font:{size:11,weight:'600'}}}},plugins:{legend:{display:false}}}});
-            facultySelect.addEventListener('change', updateFaculty);
+            const initialData    = facultyData[initialFaculty];
+            deptChart = new Chart(document.getElementById('warekDeptChart'), {
+                type: 'bar',
+                data: {
+                    labels: initialData?.labels.slice(0,5) || [],
+                    datasets: [{label:'Jumlah', data:initialData?.values.slice(0,5)||[], backgroundColor:'#0d9488', borderRadius:6, barThickness:28}]
+                },
+                options: {
+                    indexAxis:'y', responsive:true, maintainAspectRatio:false,
+                    animation:{duration:900, easing:'easeOutQuart'},
+                    scales:{x:{beginAtZero:true, ticks:{precision:0,maxTicksLimit:6}}, y:{ticks:{autoSkip:false, font:{size:11,weight:'600'}}}},
+                    plugins:{legend:{display:false}}
+                }
+            });
+
+            /* first load – no scroll */
+            updateFaculty(false);
+
+            /* subsequent changes – scroll to chart */
+            facultySelect.addEventListener('change', () => updateFaculty(true));
             document.getElementById('warekFilterStatus').addEventListener('change', applyFilters);
             document.getElementById('warekSearchDept').addEventListener('input', applyFilters);
-            updateFaculty();
 
-            let expandedChart;
-            const chartModal = document.getElementById('warekChartModal');
+            /* ---- expand / full-screen bar chart ---- */
             const expandChart = () => {
                 const data = facultyData[facultySelect.value]; if (!data) return;
                 if (typeof openChartModal === 'function') {
                     openChartModal(
-                        'Laporan per Jurusan — ' + data.name,
-                        'bar',
+                        'Laporan per Jurusan — ' + data.name, 'bar',
                         data.labels,
-                        [{ label: 'Jumlah Laporan', data: data.values, backgroundColor: '#0d9488', borderRadius: 7 }],
-                        { indexAxis: 'y' }
+                        [{ label:'Jumlah Laporan', data:data.values, backgroundColor:'#0d9488', borderRadius:7 }],
+                        { indexAxis:'y' }
                     );
                 }
             };
             document.getElementById('expandWarekDeptChart').addEventListener('click', expandChart);
             document.getElementById('warekDeptChart').addEventListener('click', expandChart);
-            const closeChartModal = () => { chartModal.style.display = 'none'; };
-            document.getElementById('closeWarekChartModal').addEventListener('click', closeChartModal);
-            chartModal.addEventListener('click', event => { if (event.target === chartModal) closeChartModal(); });
-            document.addEventListener('keydown', event => { if (event.key === 'Escape') { closeChartModal(); closeDetail(); } });
 
-            let detailChart;
+            /* ---- Detail modal (doughnut per jurusan) ---- */
+            let detailChart = null;
             const detailModal = document.getElementById('warekDeptModal');
-            document.querySelectorAll('.btn-warek-dept-detail').forEach(button => button.addEventListener('click', function() {
-                const row = this.closest('.warek-dept-row');
-                document.getElementById('warekModalTitle').textContent = row.dataset.deptName;
-                document.getElementById('warekModalSubtitle').textContent = 'Rincian tingkat pelanggaran — ' + row.dataset.faculty;
-                if (detailChart) detailChart.destroy();
-                const detailValues = [Number(row.dataset.ringan), Number(row.dataset.sedang), Number(row.dataset.berat)];
-                const detailColors = ['#10b981','#f59e0b','#ef4444'];
-                const detailLabels = ['Ringan','Sedang','Berat'];
-                detailChart = new Chart(document.getElementById('warekDetailChart'), {type:'doughnut',data:{labels:detailLabels,datasets:[{data:detailValues,backgroundColor:detailColors,borderColor:'#fff',borderWidth:2}]},options:{responsive:true,maintainAspectRatio:false,animation:{duration:900,easing:'easeOutQuart'},plugins:{legend:{position:'bottom'}}}});
+
+            /* event delegation – works even if rows are hidden */
+            document.addEventListener('click', function (e) {
+                const btn = e.target.closest('.btn-warek-dept-detail');
+                if (!btn) return;
+                e.stopPropagation();
+
+                const row          = btn.closest('.warek-dept-row');
+                const deptName     = row.dataset.deptName;
+                const total        = parseInt(row.dataset.total) || 0;
+                const ringan       = parseInt(row.dataset.ringan) || 0;
+                const sedang       = parseInt(row.dataset.sedang) || 0;
+                const berat        = parseInt(row.dataset.berat) || 0;
+                const facultyName  = row.dataset.faculty;
+
+                document.getElementById('warekModalTitle').textContent   = deptName;
+                document.getElementById('warekModalSubtitle').textContent = 'Breakdown ' + total + ' kasus di jurusan ini — ' + facultyName;
+                document.getElementById('warekModalRingan').textContent = ringan;
+                document.getElementById('warekModalSedang').textContent = sedang;
+                document.getElementById('warekModalBerat').textContent  = berat;
+
+                detailModal.style.display = 'flex';
+
+                // Destroy old chart
+                if (detailChart) { try { detailChart.destroy(); } catch(e){} detailChart = null; }
+
+                // Re-create canvas (avoid chart reuse bug)
+                const wrapper = document.getElementById('warekDetailChart').parentNode;
+                wrapper.innerHTML = '<canvas id="warekDetailChart"></canvas>';
+
+                const hasData = (ringan + sedang + berat) > 0;
+                detailChart = new Chart(document.getElementById('warekDetailChart'), {
+                    type: 'doughnut',
+                    data: {
+                        labels: ['Ringan', 'Sedang', 'Berat'],
+                        datasets: [{
+                            data: hasData ? [ringan, sedang, berat] : [1, 0, 0],
+                            backgroundColor: hasData ? ['#10b981', '#f59e0b', '#ef4444'] : ['#e2e8f0', '#e2e8f0', '#e2e8f0'],
+                            borderWidth: 2,
+                            borderColor: '#ffffff'
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        cutout: '65%',
+                        plugins: {
+                            legend: { display: false },
+                            tooltip: {
+                                callbacks: {
+                                    label: function(ctx) {
+                                        if (!hasData) return 'Belum ada kasus';
+                                        return ctx.label + ': ' + ctx.raw + ' kasus';
+                                    }
+                                }
+                            }
+                        }
+                    }
+                });
+
                 const detailCanvas = document.getElementById('warekDetailChart');
                 detailCanvas.style.cursor = 'zoom-in';
                 detailCanvas.title = 'Klik untuk memperbesar grafik';
-                detailCanvas.onclick = () => openChartModal('Rincian Pelanggaran — ' + row.dataset.deptName, 'doughnut', detailLabels, [{data:detailValues,backgroundColor:detailColors,borderColor:'#fff',borderWidth:2}], {plugins:{legend:{position:'bottom'}}});
-                detailModal.style.display = 'flex';
-            }));
-            const closeDetail = () => { detailModal.style.display = 'none'; };
+                detailCanvas.addEventListener('click', function() {
+                    if (typeof openChartModal === 'function') {
+                        openChartModal('Rincian Pelanggaran — ' + deptName, 'doughnut',
+                            ['Ringan', 'Sedang', 'Berat'],
+                            [{ data: [ringan, sedang, berat], backgroundColor: ['#10b981', '#f59e0b', '#ef4444'], borderColor: '#fff', borderWidth: 2 }],
+                            { plugins: { legend: { position: 'bottom' } }, cutout: '65%' }
+                        );
+                    }
+                });
+            });
+
+            const closeDetail = () => {
+                detailModal.style.display = 'none';
+                if (detailChart) { try { detailChart.destroy(); } catch(e){} detailChart = null; }
+            };
             document.getElementById('closeWarekDeptModal').addEventListener('click', closeDetail);
-            detailModal.addEventListener('click', event => { if (event.target === detailModal) closeDetail(); });
+            detailModal.addEventListener('click', e => { if (e.target === detailModal) closeDetail(); });
+            document.addEventListener('keydown', e => { if (e.key === 'Escape') closeDetail(); });
         });
     </script>
 </x-layout>

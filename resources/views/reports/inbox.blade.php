@@ -156,9 +156,14 @@
                     Inbox Laporan
                 </h6>
             </div>
-            <span class="badge badge-warning px-3 py-1.5 text-dark font-weight-bold" style="background:#fef3c7; color:#b45309; border-radius: 20px; font-size: 0.8rem;">
-                <i class="fas fa-clock mr-1"></i> {{ $reports->count() }} Antrean
-            </span>
+            <div class="d-flex align-items-center" style="gap: 10px;">
+                <a href="{{ route('reports.export.excel', array_merge(request()->query(), ['type' => 'inbox', 'academic_year' => $selectedAcademicYear])) }}" class="btn btn-sm font-weight-bold p-2 text-white d-inline-flex align-items-center justify-content-center" style="background: #059669; border-radius: 8px; font-size: 0.95rem; min-width: 40px; min-height: 40px;" title="Export Excel Inbox Laporan" aria-label="Export Excel Inbox Laporan">
+                    <i class="fas fa-file-excel" aria-hidden="true"></i>
+                </a>
+                <span class="badge badge-warning px-3 py-1.5 text-dark font-weight-bold" style="background:#fef3c7; color:#b45309; border-radius: 20px; font-size: 0.8rem;">
+                    <i class="fas fa-clock mr-1"></i> {{ $reports->count() }} Antrean
+                </span>
+            </div>
         </div>
 
         <div class="table-responsive report-list-scroll">
