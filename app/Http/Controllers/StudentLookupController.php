@@ -35,9 +35,9 @@ class StudentLookupController extends Controller
 
         $departmentFacultyMap = ReportController::departmentFacultyMap();
 
-        // 1. Cek di tabel students lokal (jika jurusan sudah terisi valid)
+        // 1. Cek di tabel students lokal
         $localStudent = Student::where('nim', $nim)->first();
-        if ($localStudent && !empty($localStudent->study_program) && $localStudent->study_program !== '-') {
+        if ($localStudent) {
             [$faculty, $matchedDept] = $this->resolveFacultyAndDepartment($localStudent->study_program, $departmentFacultyMap);
             $entryYear = $localStudent->entry_year ?: $this->guessEntryYear($nim);
             $semester = $this->calculateCurrentSemester($entryYear);
@@ -48,7 +48,7 @@ class StudentLookupController extends Controller
                 'data'    => [
                     'nim'        => $localStudent->nim,
                     'name'       => $localStudent->name,
-                    'department' => $matchedDept ?: $localStudent->study_program,
+                    'department' => $matchedDept ?: ($localStudent->study_program !== '-' ? $localStudent->study_program : null),
                     'faculty'    => $faculty,
                     'semester'   => $semester,
                     'phone'      => $localStudent->phone,
@@ -57,9 +57,9 @@ class StudentLookupController extends Controller
             ]);
         }
 
-        // 2. Cek di tabel users lokal (jika mahasiswa sudah ada akunnya dan jurusan terisi)
+        // 2. Cek di tabel users lokal (jika mahasiswa sudah ada akunnya)
         $localUser = User::where('nim', $nim)->first();
-        if ($localUser && !empty($localUser->department) && $localUser->department !== '-') {
+        if ($localUser) {
             [$faculty, $matchedDept] = $this->resolveFacultyAndDepartment($localUser->department, $departmentFacultyMap);
             $faculty = $localUser->faculty ?: $faculty;
             $entryYear = $this->guessEntryYear($nim);
@@ -127,27 +127,6 @@ class StudentLookupController extends Controller
             ]);
         }
 
-        // 4. Fallback jika data lokal ada namun jurusan belum terisi dan API tidak mengembalikan hasil
-        $fallbackRecord = $localStudent ?? $localUser;
-        if ($fallbackRecord) {
-            $entryYear = ($fallbackRecord instanceof Student ? $fallbackRecord->entry_year : null) ?: $this->guessEntryYear($nim);
-            $semester = $this->calculateCurrentSemester($entryYear);
-
-            return response()->json([
-                'success' => true,
-                'source'  => $localStudent ? 'database_students' : 'database_users',
-                'data'    => [
-                    'nim'        => $fallbackRecord->nim,
-                    'name'       => $fallbackRecord->name,
-                    'department' => $fallbackRecord instanceof Student ? $fallbackRecord->study_program : $fallbackRecord->department,
-                    'faculty'    => $fallbackRecord instanceof User ? $fallbackRecord->faculty : null,
-                    'semester'   => $semester,
-                    'phone'      => $fallbackRecord->phone ?? null,
-                    'entry_year' => $entryYear,
-                ],
-            ]);
-        }
-
         return response()->json([
             'success' => false,
             'message' => "Data mahasiswa dengan NIM {$nim} tidak ditemukan.",
@@ -163,7 +142,7 @@ class StudentLookupController extends Controller
     protected function fetchFromBridgeApi(string $nim): ?array
     {
         $baseUrl = rtrim(config('services.bridge_api.url', env('BRIDGE_API_URL', 'https://bridge.uinssc.ac.id')), '/');
-        $timeout = (int) config('services.bridge_api.timeout', 5);
+        $timeout = min(2, (int) config('services.bridge_api.timeout', 2));
 
         // Ambil token dari konfigurasi atau session user yang sedang login
         $token = config('services.bridge_api.token') ?? session('bridge_token');
