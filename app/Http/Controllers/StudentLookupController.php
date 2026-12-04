@@ -35,9 +35,9 @@ class StudentLookupController extends Controller
 
         $departmentFacultyMap = ReportController::departmentFacultyMap();
 
-        // 1. Cek di tabel students lokal
+        // 1. Cek di tabel students lokal (jika jurusan sudah terisi valid)
         $localStudent = Student::where('nim', $nim)->first();
-        if ($localStudent) {
+        if ($localStudent && !empty($localStudent->study_program) && $localStudent->study_program !== '-') {
             [$faculty, $matchedDept] = $this->resolveFacultyAndDepartment($localStudent->study_program, $departmentFacultyMap);
             $entryYear = $localStudent->entry_year ?: $this->guessEntryYear($nim);
             $semester = $this->calculateCurrentSemester($entryYear);
@@ -57,9 +57,9 @@ class StudentLookupController extends Controller
             ]);
         }
 
-        // 2. Cek di tabel users lokal (jika mahasiswa sudah ada akunnya)
+        // 2. Cek di tabel users lokal (jika mahasiswa sudah ada akunnya dan jurusan terisi)
         $localUser = User::where('nim', $nim)->first();
-        if ($localUser) {
+        if ($localUser && !empty($localUser->department) && $localUser->department !== '-') {
             [$faculty, $matchedDept] = $this->resolveFacultyAndDepartment($localUser->department, $departmentFacultyMap);
             $faculty = $localUser->faculty ?: $faculty;
             $entryYear = $this->guessEntryYear($nim);
@@ -127,6 +127,27 @@ class StudentLookupController extends Controller
             ]);
         }
 
+        // 4. Fallback jika data lokal ada namun jurusan belum terisi dan API tidak mengembalikan hasil
+        $fallbackRecord = $localStudent ?? $localUser;
+        if ($fallbackRecord) {
+            $entryYear = ($fallbackRecord instanceof Student ? $fallbackRecord->entry_year : null) ?: $this->guessEntryYear($nim);
+            $semester = $this->calculateCurrentSemester($entryYear);
+
+            return response()->json([
+                'success' => true,
+                'source'  => $localStudent ? 'database_students' : 'database_users',
+                'data'    => [
+                    'nim'        => $fallbackRecord->nim,
+                    'name'       => $fallbackRecord->name,
+                    'department' => $fallbackRecord instanceof Student ? $fallbackRecord->study_program : $fallbackRecord->department,
+                    'faculty'    => $fallbackRecord instanceof User ? $fallbackRecord->faculty : null,
+                    'semester'   => $semester,
+                    'phone'      => $fallbackRecord->phone ?? null,
+                    'entry_year' => $entryYear,
+                ],
+            ]);
+        }
+
         return response()->json([
             'success' => false,
             'message' => "Data mahasiswa dengan NIM {$nim} tidak ditemukan.",
@@ -176,8 +197,10 @@ class StudentLookupController extends Controller
                     if (is_array($data)) {
                         $name = $data['nama'] ?? $data['name'] ?? null;
                         if ($name) {
-                            $prodi   = $data['prodi'] ?? $data['program_studi'] ?? $data['jurusan'] ?? null;
-                            $faculty = $data['fakultas'] ?? $data['faculty'] ?? null;
+                            $rawProdi   = $data['prodi'] ?? $data['program_studi'] ?? $data['jurusan'] ?? $data['nama_prodi'] ?? $data['prodi_nama'] ?? $data['department'] ?? null;
+                            $rawFaculty = $data['fakultas'] ?? $data['faculty'] ?? $data['nama_fakultas'] ?? $data['fakultas_nama'] ?? null;
+                            $prodi   = is_array($rawProdi) ? ($rawProdi['nama'] ?? $rawProdi['name'] ?? $rawProdi['nama_prodi'] ?? null) : $rawProdi;
+                            $faculty = is_array($rawFaculty) ? ($rawFaculty['nama'] ?? $rawFaculty['name'] ?? $rawFaculty['nama_fakultas'] ?? null) : $rawFaculty;
                             $phone   = $data['phone'] ?? $data['no_hp'] ?? $data['telepon'] ?? null;
                             $entry   = $data['angkatan'] ?? $data['entry_year'] ?? null;
 

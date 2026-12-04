@@ -83,12 +83,25 @@ class AuthController extends Controller
         if ($bridgeResult) {
             $profile = $bridgeResult['profile'] ?? [];
 
-            // Tentukan nilai kolom dari profil Bridge
+            // Tentukan nilai kolom dari profil Bridge (mendukung format string maupun nested object/array)
             $bridgeName    = $profile['nama']     ?? ($profile['name'] ?? ($localUser?->name ?? $loginInput));
             $bridgeEmail   = $profile['email']    ?? ($profile['email_kampus'] ?? null);
             $bridgeNim     = $profile['nim']      ?? ($profile['username'] ?? $loginInput);
-            $bridgeProdi   = $profile['prodi']    ?? ($profile['program_studi'] ?? ($profile['jurusan'] ?? null));
-            $bridgeFaculty = $profile['fakultas'] ?? ($profile['faculty'] ?? null);
+            $rawProdi      = $profile['prodi']    ?? ($profile['program_studi'] ?? ($profile['jurusan'] ?? ($profile['nama_prodi'] ?? ($profile['prodi_nama'] ?? ($profile['department'] ?? null)))));
+            $rawFaculty    = $profile['fakultas'] ?? ($profile['faculty'] ?? ($profile['nama_fakultas'] ?? ($profile['fakultas_nama'] ?? null)));
+            $bridgeProdi   = is_array($rawProdi) ? ($rawProdi['nama'] ?? ($rawProdi['name'] ?? ($rawProdi['nama_prodi'] ?? null))) : $rawProdi;
+            $bridgeFaculty = is_array($rawFaculty) ? ($rawFaculty['nama'] ?? ($rawFaculty['name'] ?? ($rawFaculty['nama_fakultas'] ?? null))) : $rawFaculty;
+
+            if ($bridgeProdi && !$bridgeFaculty) {
+                $deptMap = ReportController::departmentFacultyMap();
+                foreach ($deptMap as $deptName => $facName) {
+                    if (strcasecmp($deptName, $bridgeProdi) === 0 || stripos($deptName, $bridgeProdi) !== false || stripos($bridgeProdi, $deptName) !== false) {
+                        $bridgeFaculty = $facName;
+                        $bridgeProdi = $deptName;
+                        break;
+                    }
+                }
+            }
 
             // Buat atau perbarui akun lokal mahasiswa berdasarkan data Bridge
             if ($localUser && $localUser->isMahasiswa()) {
@@ -274,6 +287,7 @@ class AuthController extends Controller
                         ?? $profileData['mahasiswa']
                         ?? $profileData['data']
                         ?? $profileData;
+                    Log::debug('[Bridge API] Profil keys', ['keys' => is_array($profile) ? array_keys($profile) : []]);
                 } else {
                     Log::debug('[Bridge API] Gagal mengambil profil', [
                         'status' => $profileResponse->status(),
