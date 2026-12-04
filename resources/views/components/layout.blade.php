@@ -5,6 +5,23 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <script>
         (function () {
+            try {
+                @if (session('just_logged_in'))
+                    sessionStorage.setItem('sipma_tab_active', '1');
+                @else
+                    if (!sessionStorage.getItem('sipma_tab_active')) {
+                        if (document.referrer && document.referrer.indexOf(window.location.origin) === 0) {
+                            sessionStorage.setItem('sipma_tab_active', '1');
+                        } else {
+                            window.location.replace(@json(route('session.tab.logout')));
+                        }
+                    }
+                @endif
+            } catch (e) {}
+        })();
+    </script>
+    <script>
+        (function () {
             const mobileUserAgent = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
             const mobilePlatform = /Android|iPhone|iPad/i.test(navigator.userAgentData?.platform || navigator.platform || '');
             const hasTouch = navigator.maxTouchPoints > 0 || 'ontouchstart' in window;

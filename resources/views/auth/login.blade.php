@@ -4,6 +4,9 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
     <script>
+        try { sessionStorage.removeItem('sipma_tab_active'); } catch (e) {}
+    </script>
+    <script>
         (function () {
             const mobileAgent = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
             const touchPhone = (navigator.maxTouchPoints > 0 || 'ontouchstart' in window)

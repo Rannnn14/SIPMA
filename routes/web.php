@@ -16,6 +16,7 @@ Route::get('/', function () {
 Route::get('/login', [AuthController::class, 'showLogin'])->name('login');
 Route::post('/login', [AuthController::class, 'login']);
 Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
+Route::get('/session-tab-logout', [AuthController::class, 'tabLogout'])->name('session.tab.logout');
 
 // Protected application routes
 Route::middleware('auth')->group(function () {

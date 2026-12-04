@@ -66,6 +66,7 @@ class AuthController extends Controller
             if (Hash::check($password, $localUser->password)) {
                 Auth::login($localUser, $request->boolean('remember'));
                 $request->session()->regenerate();
+                $request->session()->flash('just_logged_in', true);
                 return $this->redirectBasedOnRole($localUser);
             }
             // Password staf salah
@@ -131,6 +132,7 @@ class AuthController extends Controller
 
             Auth::login($user, $request->boolean('remember'));
             $request->session()->regenerate();
+            $request->session()->flash('just_logged_in', true);
             return $this->redirectBasedOnRole($user);
         }
 
@@ -156,6 +158,23 @@ class AuthController extends Controller
         $request->session()->invalidate();
         $request->session()->regenerateToken();
         return redirect()->route('login')->with('success', 'Anda telah berhasil keluar dari sistem.');
+    }
+
+    /**
+     * Logout otomatis ketika tab/halaman web ditutup dan dibuka ulang di tab baru.
+     */
+    public function tabLogout(Request $request)
+    {
+        $bridgeToken = session('bridge_token');
+        if ($bridgeToken) {
+            $this->logoutFromBridgeApi($bridgeToken);
+        }
+
+        Auth::logout();
+        $request->session()->invalidate();
+        $request->session()->regenerateToken();
+
+        return redirect()->route('login');
     }
 
     /**
