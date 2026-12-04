@@ -87,12 +87,12 @@ class AuthController extends Controller
             $bridgeName    = $profile['nama']     ?? ($profile['name'] ?? ($localUser?->name ?? $loginInput));
             $bridgeEmail   = $profile['email']    ?? ($profile['email_kampus'] ?? null);
             $bridgeNim     = $profile['nim']      ?? ($profile['username'] ?? $loginInput);
-            $rawProdi      = $profile['prodi']    ?? ($profile['program_studi'] ?? ($profile['jurusan'] ?? ($profile['nama_prodi'] ?? ($profile['prodi_nama'] ?? ($profile['department'] ?? null)))));
-            $rawFaculty    = $profile['fakultas'] ?? ($profile['faculty'] ?? ($profile['nama_fakultas'] ?? ($profile['fakultas_nama'] ?? null)));
+            $rawProdi      = $profile['program_studi_nama'] ?? ($profile['prodi'] ?? ($profile['program_studi'] ?? ($profile['jurusan'] ?? ($profile['nama_prodi'] ?? ($profile['prodi_nama'] ?? ($profile['department'] ?? null))))));
+            $rawFaculty    = $profile['fakultas_nama'] ?? ($profile['fakultas'] ?? ($profile['faculty'] ?? ($profile['nama_fakultas'] ?? null)));
             $bridgeProdi   = is_array($rawProdi) ? ($rawProdi['nama'] ?? ($rawProdi['name'] ?? ($rawProdi['nama_prodi'] ?? null))) : $rawProdi;
             $bridgeFaculty = is_array($rawFaculty) ? ($rawFaculty['nama'] ?? ($rawFaculty['name'] ?? ($rawFaculty['nama_fakultas'] ?? null))) : $rawFaculty;
 
-            if ($bridgeProdi && !$bridgeFaculty) {
+            if ($bridgeProdi) {
                 $deptMap = ReportController::departmentFacultyMap();
                 foreach ($deptMap as $deptName => $facName) {
                     if (strcasecmp($deptName, $bridgeProdi) === 0 || stripos($deptName, $bridgeProdi) !== false || stripos($bridgeProdi, $deptName) !== false) {
@@ -100,6 +100,21 @@ class AuthController extends Controller
                         $bridgeProdi = $deptName;
                         break;
                     }
+                }
+            }
+
+            if ($bridgeFaculty) {
+                $facUpper = mb_strtoupper(trim($bridgeFaculty), 'UTF-8');
+                if (str_contains($facUpper, 'TARBIYAH')) {
+                    $bridgeFaculty = 'FITK';
+                } elseif (str_contains($facUpper, 'EKONOMI')) {
+                    $bridgeFaculty = 'FEBI';
+                } elseif (str_contains($facUpper, 'SYARIAH')) {
+                    $bridgeFaculty = 'Fakultas Syariah';
+                } elseif (str_contains($facUpper, 'USHULUDDIN')) {
+                    $bridgeFaculty = 'FUA';
+                } elseif (str_contains($facUpper, 'DAKWAH')) {
+                    $bridgeFaculty = 'FDKI';
                 }
             }
 
@@ -133,6 +148,22 @@ class AuthController extends Controller
                         'faculty'    => $bridgeFaculty,
                         'password'   => Hash::make($password),
                         'role'       => 'mahasiswa',
+                    ]
+                );
+            }
+
+            // Sinkronkan ke tabel students agar fitur auto-lookup form pelaporan langsung mendapatkan prodi & angkatan
+            if ($user->nim && $bridgeProdi) {
+                $entryYear = !empty($profile['tahun_masuk'])
+                    ? (int) $profile['tahun_masuk']
+                    : (preg_match('/^(\d{2})/', $user->nim, $m) ? (2000 + (int) $m[1]) : (int) date('Y'));
+                \App\Models\Student::updateOrCreate(
+                    ['nim' => $user->nim],
+                    [
+                        'name'          => $user->name,
+                        'study_program' => $bridgeProdi,
+                        'entry_year'    => $entryYear,
+                        'phone'         => $profile['no_hp'] ?? null,
                     ]
                 );
             }
