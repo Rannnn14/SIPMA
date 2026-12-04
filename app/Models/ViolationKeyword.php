@@ -162,16 +162,25 @@ class ViolationKeyword extends Model
                 'Sedang' => [],
                 'Ringan' => [],
             ];
+            $dbKeywordSet = [];
 
             foreach ($dbKeywords as $item) {
+                $kw = mb_strtolower($item->keyword, 'UTF-8');
+                $dbKeywordSet[$kw] = true;
                 if (isset($grouped[$item->severity])) {
-                    $grouped[$item->severity][] = mb_strtolower($item->keyword, 'UTF-8');
+                    $grouped[$item->severity][] = $kw;
                 }
             }
 
-            // Ensure base keywords are always present as fallback
+            // Ensure base keywords are present as fallback only if not overridden in DB
             foreach (self::$baseKeywords as $sev => $kws) {
-                $grouped[$sev] = array_values(array_unique(array_merge($grouped[$sev], $kws)));
+                foreach ($kws as $kw) {
+                    $normalizedKw = mb_strtolower($kw, 'UTF-8');
+                    if (!isset($dbKeywordSet[$normalizedKw])) {
+                        $grouped[$sev][] = $normalizedKw;
+                    }
+                }
+                $grouped[$sev] = array_values(array_unique($grouped[$sev]));
             }
 
             return $grouped;
@@ -220,13 +229,24 @@ class ViolationKeyword extends Model
         }));
 
         $learned = [];
+        $updated = false;
         $existing = self::pluck('severity', 'keyword')->all();
+        $isAdminOverride = ($source === 'admin_confirmed');
 
         // 1. Check bigrams (2-word phrases)
         $count = count($words);
         for ($i = 0; $i < $count - 1; $i++) {
             $bigram = $words[$i] . ' ' . $words[$i + 1];
-            if (!isset($existing[$bigram]) && !in_array($words[$i], self::$stopwords, true) && !in_array($words[$i + 1], self::$stopwords, true)) {
+            if (isset($existing[$bigram])) {
+                if ($isAdminOverride && $existing[$bigram] !== $targetSeverity) {
+                    self::where('keyword', $bigram)->update([
+                        'severity' => $targetSeverity,
+                        'source' => $source,
+                    ]);
+                    $existing[$bigram] = $targetSeverity;
+                    $updated = true;
+                }
+            } elseif (!in_array($words[$i], self::$stopwords, true) && !in_array($words[$i + 1], self::$stopwords, true)) {
                 // If it contains a salient violation root, learn it
                 if (self::isCandidateTerm($bigram)) {
                     self::create([
@@ -244,6 +264,14 @@ class ViolationKeyword extends Model
         // 2. Check unigrams (single words)
         foreach ($words as $word) {
             if (isset($existing[$word])) {
+                if ($isAdminOverride && $existing[$word] !== $targetSeverity) {
+                    self::where('keyword', $word)->update([
+                        'severity' => $targetSeverity,
+                        'source' => $source,
+                    ]);
+                    $existing[$word] = $targetSeverity;
+                    $updated = true;
+                }
                 // Increment occurrence
                 self::where('keyword', $word)->increment('occurrence_count');
             } elseif (self::isCandidateTerm($word)) {
@@ -258,7 +286,7 @@ class ViolationKeyword extends Model
             }
         }
 
-        if (!empty($learned)) {
+        if (!empty($learned) || $updated) {
             Cache::forget('sipma_violation_keywords_grouped');
         }
 

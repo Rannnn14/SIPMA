@@ -167,7 +167,19 @@ class ReportController extends Controller
             return 'Ringan';
         }
 
-        $text = mb_strtolower($chronology, 'UTF-8');
+        $text = mb_strtolower(trim(preg_replace('/\s+/u', ' ', $chronology)), 'UTF-8');
+
+        // 0. Cek riwayat laporan dengan kronologi persis sama yang sudah pernah dikoreksi/diverifikasi
+        if (Schema::hasTable('violation_reports')) {
+            $matchedReport = ViolationReport::whereRaw('LOWER(TRIM(chronology)) = ?', [$text])
+                ->whereIn('severity', self::$severities)
+                ->orderByDesc('updated_at')
+                ->first();
+            if ($matchedReport) {
+                return $matchedReport->severity;
+            }
+        }
+
         $grouped = ViolationKeyword::getKeywordsGrouped();
 
         // 1. Indikator Pelanggaran Berat (Prioritas Tertinggi)
