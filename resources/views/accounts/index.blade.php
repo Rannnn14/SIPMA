@@ -223,14 +223,14 @@
                             <div class="form-row">
                                 <div class="form-group col-md-6 mb-2">
                                     <label for="createPassword" class="font-weight-bold small">Password <span class="text-danger">*</span></label>
-                                    <div class="input-group"><input type="password" name="password" id="createPassword" class="form-control" required minlength="12" maxlength="100" autocomplete="new-password" placeholder="Buat password"><div class="input-group-append"><button class="btn btn-outline-secondary toggle-password" type="button" data-target="createPassword" aria-label="Tampilkan password"><i class="fas fa-eye"></i></button></div></div>
+                                    <div class="input-group"><input type="password" name="password" id="createPassword" class="form-control" required minlength="12" maxlength="100" pattern="(?=.*[a-z])(?=.*[A-Z])(?=.*\d).{12,}" title="Minimal 12 karakter, wajib kombinasi huruf besar, huruf kecil, dan angka (simbol opsional)." autocomplete="new-password" placeholder="Buat password"><div class="input-group-append"><button class="btn btn-outline-secondary toggle-password" type="button" data-target="createPassword" aria-label="Tampilkan password"><i class="fas fa-eye"></i></button></div></div>
                                 </div>
                                 <div class="form-group col-md-6 mb-2">
                                     <label for="createPasswordConfirmation" class="font-weight-bold small">Konfirmasi password <span class="text-danger">*</span></label>
                                     <div class="input-group"><input type="password" name="password_confirmation" id="createPasswordConfirmation" class="form-control" required minlength="12" maxlength="100" autocomplete="new-password" placeholder="Masukkan ulang password"><div class="input-group-append"><button class="btn btn-outline-secondary toggle-password" type="button" data-target="createPasswordConfirmation" aria-label="Tampilkan konfirmasi password"><i class="fas fa-eye"></i></button></div></div>
                                 </div>
                             </div>
-                            <small class="text-muted"><i class="fas fa-shield-alt mr-1"></i>Minimal 12 karakter, gunakan kombinasi huruf dan angka.</small>
+                            <small class="text-muted"><i class="fas fa-shield-alt mr-1"></i>Minimal 12 karakter, wajib kombinasi huruf besar, huruf kecil, dan angka (simbol opsional).</small>
                         </section>
                     </div>
 
@@ -298,14 +298,14 @@
                             <div class="form-row">
                                 <div class="form-group col-md-6 mb-2">
                                     <label for="editPassword" class="font-weight-bold small">Password baru</label>
-                                    <div class="input-group"><input type="password" name="password" id="editPassword" class="form-control" minlength="12" maxlength="100" autocomplete="new-password" placeholder="Masukkan password baru"><div class="input-group-append"><button class="btn btn-outline-secondary toggle-password" type="button" data-target="editPassword" aria-label="Tampilkan password baru"><i class="fas fa-eye"></i></button></div></div>
+                                    <div class="input-group"><input type="password" name="password" id="editPassword" class="form-control" minlength="12" maxlength="100" pattern="(?=.*[a-z])(?=.*[A-Z])(?=.*\d).{12,}" title="Minimal 12 karakter, wajib kombinasi huruf besar, huruf kecil, dan angka (simbol opsional)." autocomplete="new-password" placeholder="Masukkan password baru"><div class="input-group-append"><button class="btn btn-outline-secondary toggle-password" type="button" data-target="editPassword" aria-label="Tampilkan password baru"><i class="fas fa-eye"></i></button></div></div>
                                 </div>
                                 <div class="form-group col-md-6 mb-2">
                                     <label for="editPasswordConfirmation" class="font-weight-bold small">Konfirmasi password baru</label>
                                     <div class="input-group"><input type="password" name="password_confirmation" id="editPasswordConfirmation" class="form-control" minlength="12" maxlength="100" autocomplete="new-password" placeholder="Masukkan ulang password baru"><div class="input-group-append"><button class="btn btn-outline-secondary toggle-password" type="button" data-target="editPasswordConfirmation" aria-label="Tampilkan konfirmasi password"><i class="fas fa-eye"></i></button></div></div>
                                 </div>
                             </div>
-                            <small class="text-muted"><i class="fas fa-shield-alt mr-1"></i>Minimal 12 karakter, gunakan kombinasi huruf dan angka.</small>
+                            <small class="text-muted"><i class="fas fa-shield-alt mr-1"></i>Minimal 12 karakter, wajib kombinasi huruf besar, huruf kecil, dan angka (simbol opsional).</small>
                         </section>
                     </div>
                 </div>

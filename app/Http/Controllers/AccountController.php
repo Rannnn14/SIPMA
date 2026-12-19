@@ -169,11 +169,17 @@ class AccountController extends Controller
             'new_faculty' => ['nullable', 'string', 'max:150'],
             'new_department' => ['nullable', 'string', 'max:150'],
             'password' => $user
-                ? ['sometimes', 'nullable', 'string', Password::min(12)->letters()->numbers(), 'confirmed']
-                : ['required', 'string', Password::min(12)->letters()->numbers(), 'confirmed'],
+                ? ['sometimes', 'nullable', 'string', Password::min(12)->letters()->mixedCase()->numbers(), 'confirmed']
+                : ['required', 'string', Password::min(12)->letters()->mixedCase()->numbers(), 'confirmed'],
             'password_confirmation' => $user
                 ? ['nullable', 'string']
                 : ['required', 'string'],
+        ], [
+            'password.min' => 'Password minimal harus 12 karakter.',
+            'password.mixed' => 'Password harus mengandung kombinasi huruf besar dan huruf kecil.',
+            'password.letters' => 'Password harus mengandung huruf.',
+            'password.numbers' => 'Password harus mengandung angka.',
+            'password.confirmed' => 'Konfirmasi password tidak cocok.',
         ]);
 
         $needsFaculty = in_array($data['role'], ['kajur', 'wadek3'], true);
